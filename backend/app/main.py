@@ -1,0 +1,79 @@
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from loguru import logger
+from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
+
+from app.api.router import api_router
+from app.core.logging import configure_logging
+from app.db.base import Base
+from app.db.session import SessionLocal, engine
+from app.models import register_all_models
+from app.models.niche import Niche
+from app.prompts.niches import DEFAULT_NICHES
+from app.scheduler import start_scheduler, stop_scheduler
+
+
+def _seed_default_niches() -> None:
+    with SessionLocal() as db:
+        existing = {row[0] for row in db.execute(select(Niche.slug)).all()}
+        added = 0
+        for spec in DEFAULT_NICHES:
+            if spec.slug in existing:
+                continue
+            db.add(
+                Niche(
+                    slug=spec.slug,
+                    name=spec.name,
+                    voice=spec.voice,
+                    references=spec.references,
+                    style_config=spec.style_config,
+                    enabled=True,
+                )
+            )
+            added += 1
+        if added:
+            db.commit()
+            logger.info("seeded {} default niches", added)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    configure_logging()
+    register_all_models()
+    try:
+        Base.metadata.create_all(bind=engine)
+        _seed_default_niches()
+    except OperationalError as exc:
+        logger.warning("DB not reachable on startup, skipping seed: {}", exc)
+    start_scheduler()
+    try:
+        yield
+    finally:
+        stop_scheduler()
+
+
+app = FastAPI(title="ContentForge AI", version="0.1.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(api_router)
+
+
+@app.get("/")
+def root() -> dict:
+    return {
+        "name": "ContentForge AI",
+        "version": "0.1.0",
+        "docs": "/docs",
+    }

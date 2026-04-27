@@ -1,0 +1,63 @@
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+AIMode = Literal["free", "paid", "auto"]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # Backend
+    backend_host: str = "0.0.0.0"
+    backend_port: int = 8000
+    log_level: str = "INFO"
+    secret_key: str = "change-me-in-production"
+
+    # Database
+    database_url: str = Field(
+        default="postgresql+psycopg://contentforge:contentforge@localhost:5432/contentforge"
+    )
+
+    # AI providers
+    anthropic_api_key: str = ""
+    openai_api_key: str = ""
+    groq_api_key: str = ""
+    gemini_api_key: str = ""
+    custom_openai_base_url: str = ""
+    custom_openai_api_key: str = ""
+    custom_openai_model: str = ""
+    ai_mode: AIMode = "auto"
+
+    # Telegram
+    telegram_bot_token: str = ""
+    telegram_admin_user_ids: str = ""
+
+    # External integrations
+    newsapi_key: str = ""
+    google_news_api_key: str = ""
+    etsy_api_key: str = ""
+    etsy_api_secret: str = ""
+
+    # Storage
+    s3_endpoint: str = ""
+    s3_bucket: str = ""
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
+
+    @property
+    def admin_user_ids(self) -> list[int]:
+        if not self.telegram_admin_user_ids:
+            return []
+        return [int(x) for x in self.telegram_admin_user_ids.split(",") if x.strip()]
+
+
+settings = Settings()
