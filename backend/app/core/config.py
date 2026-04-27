@@ -71,7 +71,9 @@ class Settings(BaseSettings):
 
     # Image generation (covers, infographics)
     huggingface_api_key: str = ""
-    image_model: str = "stabilityai/stable-diffusion-xl-base-1.0"
+    # FLUX.1-schnell — быстрая, бесплатная, поддерживается HF Inference router.
+    # SDXL-base-1.0 задеприкейчен HF в 2024.
+    image_model: str = "black-forest-labs/FLUX.1-schnell"
 
     @property
     def admin_user_ids(self) -> list[int]:
