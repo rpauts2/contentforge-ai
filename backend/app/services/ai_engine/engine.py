@@ -35,8 +35,8 @@ class AIEngine:
             return [p for tier_list in self._providers_by_tier.values() for p in tier_list if p.is_configured()]
         return [p for p in self._providers_by_tier[tier] if p.is_configured()]
 
-    def _resolve_order(self) -> list[AIProvider]:
-        mode = settings.ai_mode
+    def _resolve_order(self, mode_override: str | None = None) -> list[AIProvider]:
+        mode = mode_override or settings.ai_mode
         if mode == "paid":
             return self.configured_providers("paid")
         if mode == "free":
@@ -52,11 +52,12 @@ class AIEngine:
         model: str | None = None,
         max_tokens: int = 4096,
         temperature: float = 0.7,
+        mode_override: str | None = None,
     ) -> CompletionResult:
-        providers = self._resolve_order()
+        providers = self._resolve_order(mode_override)
         if not providers:
             raise NoProviderAvailableError(
-                f"No AI providers configured for mode={settings.ai_mode}. "
+                f"No AI providers configured for mode={mode_override or settings.ai_mode}. "
                 "Set at least one of ANTHROPIC_API_KEY / OPENAI_API_KEY / "
                 "GROQ_API_KEY / GEMINI_API_KEY / CUSTOM_OPENAI_* in .env"
             )

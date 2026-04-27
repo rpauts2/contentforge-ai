@@ -34,6 +34,8 @@ def _ensure_publisher_columns() -> None:
     patches = [
         "ALTER TABLE articles ADD COLUMN IF NOT EXISTS external_url VARCHAR(1024) DEFAULT ''",
         "ALTER TABLE products ADD COLUMN IF NOT EXISTS external_url VARCHAR(1024) DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_subscription_id VARCHAR(64) DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS generations_used INTEGER DEFAULT 0",
     ]
     with engine.begin() as conn:
         for sql in patches:

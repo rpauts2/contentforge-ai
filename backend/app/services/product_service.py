@@ -20,6 +20,7 @@ class GenerateProductRequest:
     title: str
     target_audience: str = "общая аудитория"
     extra_instructions: str = ""
+    mode_override: str | None = None
 
 
 _PRODUCT_SYSTEM_PROMPT = """\
@@ -46,7 +47,11 @@ def generate_product(
 
     engine = get_ai_engine()
     result = engine.complete(
-        system=_PRODUCT_SYSTEM_PROMPT, user=user_prompt, max_tokens=4000, temperature=0.7
+        system=_PRODUCT_SYSTEM_PROMPT,
+        user=user_prompt,
+        max_tokens=4000,
+        temperature=0.7,
+        mode_override=req.mode_override,
     )
 
     draft = ProductDraft(

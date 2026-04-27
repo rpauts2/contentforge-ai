@@ -1,9 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.auth import require_admin
+from app.api.auth import require_admin, require_admin_or_user
+from app.api.deps import get_optional_user
+from app.api.routes.articles import _enforce_quota, _plan_mode_override
 from app.db.session import get_db
 from app.models.product import Product
+from app.models.user import User
 from app.modules.publisher import get_publisher
 from app.schemas.product import (
     GenerateProductIn,
@@ -33,11 +36,17 @@ def get_product(product_id: int, db: Session = Depends(get_db)) -> Product:
     "/generate",
     response_model=ProductRead,
     status_code=201,
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_admin_or_user)],
 )
-def generate(payload: GenerateProductIn, db: Session = Depends(get_db)) -> Product:
+def generate(
+    payload: GenerateProductIn,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
+) -> Product:
+    mode_override = _plan_mode_override(user)
+    _enforce_quota(user)
     try:
-        return generate_product(
+        product = generate_product(
             db,
             GenerateProductRequest(
                 niche_id=payload.niche_id,
@@ -45,12 +54,17 @@ def generate(payload: GenerateProductIn, db: Session = Depends(get_db)) -> Produ
                 title=payload.title,
                 target_audience=payload.target_audience,
                 extra_instructions=payload.extra_instructions,
+                mode_override=mode_override,
             ),
         )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+    if user is not None:
+        user.generations_used += 1
+        db.commit()
+    return product
 
 
 @router.post(

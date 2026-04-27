@@ -69,6 +69,16 @@ class Settings(BaseSettings):
     storage_local_dir: str = "storage"
     storage_public_base_url: str = "/static"  # if local backend, pages serve from here
 
+    # Stripe billing — `stripe_price_id` is the recurring price ID for the paid plan.
+    # Webhook secret is the `whsec_…` shown in Stripe Dashboard for the endpoint.
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_id: str = ""
+    # Where the dashboard runs (used to build Stripe success/cancel return URLs).
+    frontend_url: str = "http://localhost:3000"
+    # Free-plan generation cap. None / 0 means unlimited.
+    free_plan_generation_quota: int = 30
+
     # Image generation (covers, infographics)
     huggingface_api_key: str = ""
     # FLUX.1-schnell — быстрая, бесплатная, поддерживается HF Inference router.

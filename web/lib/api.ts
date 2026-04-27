@@ -82,6 +82,11 @@ export interface PublishersMap {
   etsy: boolean;
 }
 
+export interface BillingInfo {
+  stripe_enabled: boolean;
+  free_plan_quota: number;
+}
+
 export interface SystemInfo {
   ai_mode: "free" | "paid" | "auto";
   auth_required: boolean;
@@ -89,4 +94,20 @@ export interface SystemInfo {
   providers_free: ProviderInfo[];
   providers_paid: ProviderInfo[];
   publishers?: PublishersMap;
+  billing?: BillingInfo;
+}
+
+export interface User {
+  id: number;
+  email: string;
+  plan: "free" | "paid";
+  is_admin: number;
+  generations_used: number;
+  stripe_subscription_id: string;
+  created_at: string | null;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
 }
