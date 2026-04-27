@@ -22,6 +22,7 @@ class GenerateArticleRequest:
     keyword: str = ""
     target_word_count: int = 1500
     extra_instructions: str = ""
+    mode_override: str | None = None
 
 
 def generate_article(db: Session, req: GenerateArticleRequest) -> Article:
@@ -49,7 +50,13 @@ def generate_article(db: Session, req: GenerateArticleRequest) -> Article:
     )
 
     engine = get_ai_engine()
-    result = engine.complete(system=system, user=user, max_tokens=8000, temperature=0.75)
+    result = engine.complete(
+        system=system,
+        user=user,
+        max_tokens=8000,
+        temperature=0.75,
+        mode_override=req.mode_override,
+    )
 
     article = Article(
         niche_id=niche.id,

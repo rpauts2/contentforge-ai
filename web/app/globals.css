@@ -139,3 +139,172 @@ button:disabled {
   color: #f87171;
   font-size: 13px;
 }
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid #1f2937;
+}
+
+.account-badge {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.account-email {
+  color: #cbd5e1;
+  word-break: break-all;
+  font-size: 12px;
+}
+
+.plan-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  width: fit-content;
+}
+
+.plan-pill.plan-free {
+  background: #1f2937;
+  color: #94a3b8;
+}
+
+.plan-pill.plan-paid {
+  background: #fbbf24;
+  color: #0b0f19;
+}
+
+.upgrade-link {
+  background: #1f2937;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.logout-btn {
+  background: transparent;
+  border: 1px solid #1f2937;
+  color: #94a3b8;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-align: center;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.logout-btn:hover {
+  background: #1e293b;
+  color: #fff;
+}
+
+.auth-page {
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.auth-form input {
+  background: #0b0f19;
+  color: #e8ecf3;
+  border: 1px solid #1f2937;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.auth-form input:focus {
+  border-color: #fbbf24;
+  outline: none;
+}
+
+.auth-error {
+  color: #f87171;
+  font-size: 13px;
+}
+
+.auth-footer {
+  margin-top: 16px;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.auth-footer a {
+  color: #fbbf24;
+}
+
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.pricing-card {
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pricing-card-pro {
+  border-color: #fbbf24;
+}
+
+.pricing-card h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.pricing-price {
+  font-size: 32px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.pricing-card ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  color: #cbd5e1;
+}
+
+.pricing-card li {
+  margin-bottom: 6px;
+}
+
+.pricing-current {
+  background: #1f2937;
+  color: #cbd5e1;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  text-align: center;
+}

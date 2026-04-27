@@ -1,9 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.auth import require_admin
+from app.api.auth import require_admin, require_admin_or_user
+from app.api.deps import get_optional_user
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.article import Article
+from app.models.user import User
 from app.modules.publisher import get_publisher
 from app.schemas.article import (
     ArticleRead,
@@ -33,11 +36,17 @@ def get_article(article_id: int, db: Session = Depends(get_db)) -> Article:
     "/generate",
     response_model=ArticleRead,
     status_code=201,
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_admin_or_user)],
 )
-def generate(payload: GenerateArticleIn, db: Session = Depends(get_db)) -> Article:
+def generate(
+    payload: GenerateArticleIn,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
+) -> Article:
+    mode_override = _plan_mode_override(user)
+    _enforce_quota(user)
     try:
-        return generate_article(
+        article = generate_article(
             db,
             GenerateArticleRequest(
                 niche_id=payload.niche_id,
@@ -45,12 +54,38 @@ def generate(payload: GenerateArticleIn, db: Session = Depends(get_db)) -> Artic
                 keyword=payload.keyword,
                 target_word_count=payload.target_word_count,
                 extra_instructions=payload.extra_instructions,
+                mode_override=mode_override,
             ),
         )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+    if user is not None:
+        user.generations_used += 1
+        db.commit()
+    return article
+
+
+def _plan_mode_override(user: User | None) -> str | None:
+    """Free users hit free providers only; paid users use 'auto' fallback chain."""
+    if user is None:
+        return None
+    return "free" if user.plan == "free" else None
+
+
+def _enforce_quota(user: User | None) -> None:
+    if user is None or user.plan == "paid":
+        return
+    quota = settings.free_plan_generation_quota
+    if quota and user.generations_used >= quota:
+        raise HTTPException(
+            status_code=402,
+            detail=(
+                f"Free plan quota exhausted ({quota} generations). "
+                "Upgrade to paid plan via /billing/checkout."
+            ),
+        )
 
 
 @router.post(

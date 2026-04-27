@@ -30,6 +30,10 @@ def info() -> dict:
             for p in engine.configured_providers("paid")
         ],
         "publishers": available_publishers(),
+        "billing": {
+            "stripe_enabled": bool(settings.stripe_secret_key and settings.stripe_price_id),
+            "free_plan_quota": settings.free_plan_generation_quota,
+        },
     }
 
 
