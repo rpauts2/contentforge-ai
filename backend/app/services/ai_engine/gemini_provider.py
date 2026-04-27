@@ -9,7 +9,7 @@ class GeminiProvider(AIProvider):
 
     name = "gemini"
     tier = "free"
-    default_model = "gemini-1.5-flash"
+    default_model = "gemini-2.0-flash"
 
     def is_configured(self) -> bool:
         return bool(settings.gemini_api_key)

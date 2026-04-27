@@ -67,7 +67,10 @@ def _build_image_prompt(req: CoverRequest) -> str:
 
 
 def _call_hf_inference(prompt: str) -> bytes:
-    url = f"https://api-inference.huggingface.co/models/{settings.image_model}"
+    # Старый endpoint api-inference.huggingface.co задеприкейчен для большинства
+    # моделей в конце 2024 — новый путь через provider router:
+    # https://router.huggingface.co/hf-inference/models/<model>
+    url = f"https://router.huggingface.co/hf-inference/models/{settings.image_model}"
     headers = {
         "Authorization": f"Bearer {settings.huggingface_api_key}",
         "Accept": "image/png",
