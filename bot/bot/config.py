@@ -9,6 +9,7 @@ class BotSettings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_admin_user_ids: str = ""
     backend_url: str = "http://backend:8000"
+    admin_api_token: str = ""
 
     @property
     def admin_ids(self) -> set[int]:
