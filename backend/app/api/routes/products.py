@@ -4,7 +4,13 @@ from sqlalchemy.orm import Session
 from app.api.auth import require_admin
 from app.db.session import get_db
 from app.models.product import Product
-from app.schemas.product import GenerateProductIn, ProductRead
+from app.modules.publisher import get_publisher
+from app.schemas.product import (
+    GenerateProductIn,
+    ProductRead,
+    PublishProductIn,
+    PublishProductResultOut,
+)
 from app.services.product_service import GenerateProductRequest, generate_product
 
 router = APIRouter()
@@ -45,3 +51,36 @@ def generate(payload: GenerateProductIn, db: Session = Depends(get_db)) -> Produ
         raise HTTPException(status_code=404, detail=str(exc))
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.post(
+    "/{product_id}/publish",
+    response_model=PublishProductResultOut,
+    dependencies=[Depends(require_admin)],
+)
+def publish(
+    product_id: int, payload: PublishProductIn, db: Session = Depends(get_db)
+) -> PublishProductResultOut:
+    product = db.get(Product, product_id)
+    if not product:
+        raise HTTPException(status_code=404, detail="product not found")
+    publisher = get_publisher(payload.platform)
+    result = publisher.publish_product(
+        title=product.title,
+        description=product.description,
+        files=list(product.files or []),
+        meta={
+            "price_usd": payload.price_usd,
+            "tags": payload.tags or list(product.tags or []),
+        },
+    )
+    product.platform = publisher.platform
+    if result.success:
+        if publisher.platform == "etsy":
+            product.etsy_listing_id = result.external_id
+        product.external_url = result.url
+        product.status = "published_draft" if result.needs_manual_review else "published"
+    else:
+        product.status = "publish_failed"
+    db.commit()
+    return PublishProductResultOut(**result.__dict__)

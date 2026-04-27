@@ -1,17 +1,25 @@
-import { api, type Niche, type Product } from "@/lib/api";
+import { api, type Niche, type Product, type SystemInfo } from "@/lib/api";
 import GenerateProductForm from "@/components/GenerateProductForm";
+import PublishProductButton from "@/components/PublishProductButton";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProductsPage() {
   let products: Product[] = [];
   let niches: Niche[] = [];
+  let info: SystemInfo | null = null;
   let error: string | null = null;
   try {
-    [products, niches] = await Promise.all([api.products(), api.niches()]);
+    [products, niches, info] = await Promise.all([
+      api.products(),
+      api.niches(),
+      api.systemInfo(),
+    ]);
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
+  const etsyOk = info?.publishers?.etsy ?? false;
+  const wpOk = info?.publishers?.wordpress ?? false;
 
   return (
     <div>
@@ -28,6 +36,7 @@ export default async function ProductsPage() {
               <th>Title</th>
               <th>Status</th>
               <th>File</th>
+              <th>Publish</th>
               <th>Created</th>
             </tr>
           </thead>
@@ -47,7 +56,15 @@ export default async function ProductsPage() {
                   )}
                 </td>
                 <td>{p.type}</td>
-                <td>{p.title}</td>
+                <td>
+                  {p.external_url ? (
+                    <a href={p.external_url} target="_blank" rel="noopener noreferrer">
+                      {p.title}
+                    </a>
+                  ) : (
+                    p.title
+                  )}
+                </td>
                 <td>
                   <span className="badge">{p.status}</span>
                 </td>
@@ -59,6 +76,13 @@ export default async function ProductsPage() {
                   ) : (
                     <span className="muted">—</span>
                   )}
+                </td>
+                <td>
+                  <PublishProductButton
+                    productId={p.id}
+                    etsyConfigured={etsyOk}
+                    wordpressConfigured={wpOk}
+                  />
                 </td>
                 <td>{new Date(p.created_at).toLocaleString()}</td>
               </tr>

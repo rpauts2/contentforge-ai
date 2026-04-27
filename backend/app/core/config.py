@@ -47,8 +47,17 @@ class Settings(BaseSettings):
     # External integrations
     newsapi_key: str = ""
     google_news_api_key: str = ""
+    # Etsy v3 API. Access token + shop ID required for real calls;
+    # otherwise EtsyPublisher falls back to dry-run.
     etsy_api_key: str = ""
     etsy_api_secret: str = ""
+    etsy_access_token: str = ""
+    etsy_shop_id: str = ""
+    # WordPress REST API (self-hosted). App Password, не обычный пароль!
+    # См. https://wordpress.org/documentation/article/application-passwords/
+    wordpress_url: str = ""
+    wordpress_username: str = ""
+    wordpress_app_password: str = ""
 
     # Storage
     s3_endpoint: str = ""

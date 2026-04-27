@@ -20,6 +20,7 @@ class Article(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(32), default="draft", nullable=False)
     platform: Mapped[str] = mapped_column(String(64), default="")
     platform_post_id: Mapped[str] = mapped_column(String(128), default="")
+    external_url: Mapped[str] = mapped_column(String(1024), default="")
     price_cents: Mapped[int] = mapped_column(Integer, default=0)
     sales_count: Mapped[int] = mapped_column(Integer, default=0)
     word_count: Mapped[int] = mapped_column(Integer, default=0)
