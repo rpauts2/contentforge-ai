@@ -50,8 +50,16 @@ class Settings(BaseSettings):
     # Storage
     s3_endpoint: str = ""
     s3_bucket: str = ""
+    s3_region: str = "auto"
     s3_access_key: str = ""
     s3_secret_key: str = ""
+    s3_public_base_url: str = ""  # used to build public URLs for objects (e.g. CDN front)
+    storage_local_dir: str = "storage"
+    storage_public_base_url: str = "/static"  # if local backend, pages serve from here
+
+    # Image generation (covers, infographics)
+    huggingface_api_key: str = ""
+    image_model: str = "stabilityai/stable-diffusion-xl-base-1.0"
 
     @property
     def admin_user_ids(self) -> list[int]:

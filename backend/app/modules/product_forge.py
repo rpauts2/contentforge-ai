@@ -89,9 +89,12 @@ def render_html(draft: ProductDraft) -> str:
 
 
 def generate_cover_url(*, title: str, niche_slug: str, style_config: dict) -> str:
-    """Заглушка генерации обложки. В реальной реализации:
-    - вызвать FLUX / Stable Diffusion API,
-    - наложить заголовок через Pillow,
-    - загрузить в S3 / R2 и вернуть URL."""
-    logger.info("cover generation stubbed for niche={} title={}", niche_slug, title)
-    return ""
+    """Generate a cover via HF inference + Pillow text overlay, upload to storage.
+
+    Returns "" if HUGGINGFACE_API_KEY is not configured (the caller already
+    handles the no-cover case)."""
+    from app.modules.cover_generator import CoverRequest, generate_and_upload_cover
+
+    return generate_and_upload_cover(
+        CoverRequest(title=title, niche_slug=niche_slug, style_config=style_config)
+    )
