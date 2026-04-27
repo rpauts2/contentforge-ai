@@ -1,12 +1,14 @@
-import { api, type Product } from "@/lib/api";
+import { api, type Niche, type Product } from "@/lib/api";
+import GenerateProductForm from "@/components/GenerateProductForm";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProductsPage() {
   let products: Product[] = [];
+  let niches: Niche[] = [];
   let error: string | null = null;
   try {
-    products = await api.products();
+    [products, niches] = await Promise.all([api.products(), api.niches()]);
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
@@ -15,11 +17,8 @@ export default async function ProductsPage() {
     <div>
       <h2>Продукты</h2>
       {error && <div className="card">Ошибка: {error}</div>}
-      {!error && products.length === 0 && (
-        <div className="card">
-          Продуктов пока нет. Сгенерируй первый через <code>POST /products/generate</code>.
-        </div>
-      )}
+      {!error && niches.length > 0 && <GenerateProductForm niches={niches} />}
+      {!error && products.length === 0 && <div className="card">Продуктов пока нет.</div>}
       {!error && products.length > 0 && (
         <table>
           <thead>

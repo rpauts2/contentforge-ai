@@ -1,16 +1,10 @@
-"""NewsScraper — скелет.
+"""NewsScraper — orchestrator over per-source adapters.
 
-Финальная версия должна агрегировать:
-- Google News API
-- NewsAPI.org
-- RSS-ленты по нишам
-- Twitter/X API
-- Reddit API
+Adapters live in ``app.modules.news_adapters``. The orchestrator is agnostic to
+how each one fetches data — every adapter just exposes ``fetch(niche_slug,
+keywords) -> list[NewsItem]``.
 
-В этом MVP мы сохраняем единый интерфейс ``scrape_for_niche`` и
-заглушку, которая возвращает пустой список. Реальные адаптеры
-(GoogleNewsAdapter, NewsApiAdapter и т.д.) подключаются в следующих
-итерациях через регистрацию в ``ADAPTERS``.
+Dedup: items with the same URL are folded; the highest-scoring source wins.
 """
 
 from __future__ import annotations
@@ -39,19 +33,31 @@ class NewsAdapter(Protocol):
     def fetch(self, niche_slug: str, keywords: list[str]) -> list[NewsItem]: ...
 
 
-ADAPTERS: list[NewsAdapter] = []
+def _adapters() -> list[NewsAdapter]:
+    # Lazy import keeps news_adapters free to import this module for NewsItem.
+    from app.modules.news_adapters import build_default_adapters
+
+    return build_default_adapters()
 
 
 def scrape_for_niche(niche_slug: str, keywords: list[str]) -> list[NewsItem]:
-    """Aggregate news for a niche across all configured adapters."""
-    if not ADAPTERS:
-        logger.info("news_scraper: no adapters configured, returning empty result")
+    adapters = _adapters()
+    if not adapters:
         return []
-    items: list[NewsItem] = []
-    for adapter in ADAPTERS:
+    seen: dict[str, NewsItem] = {}
+    for adapter in adapters:
         try:
-            items.extend(adapter.fetch(niche_slug, keywords))
+            for item in adapter.fetch(niche_slug, keywords):
+                if not item.url:
+                    continue
+                existing = seen.get(item.url)
+                if existing is None or item.relevance_score > existing.relevance_score:
+                    seen[item.url] = item
         except Exception as exc:  # noqa: BLE001
-            logger.warning("news_scraper adapter {} failed: {}", adapter.name, exc)
-    items.sort(key=lambda it: (it.relevance_score, it.published_at or datetime.min.replace(tzinfo=UTC)), reverse=True)
+            logger.warning("news adapter {} crashed: {}", adapter.name, exc)
+    items = list(seen.values())
+    items.sort(
+        key=lambda it: (it.relevance_score, it.published_at or datetime.min.replace(tzinfo=UTC)),
+        reverse=True,
+    )
     return items
