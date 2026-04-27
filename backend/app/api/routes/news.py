@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.api.auth import require_admin
 from app.db.session import get_db
 from app.models.news import News
 from app.models.niche import Niche
@@ -20,7 +21,7 @@ def list_news(
     return q.order_by(News.id.desc()).limit(limit).all()
 
 
-@router.post("/scrape", response_model=dict)
+@router.post("/scrape", response_model=dict, dependencies=[Depends(require_admin)])
 def trigger_scrape(payload: NewsScrapeRequest, db: Session = Depends(get_db)) -> dict:
     if payload.niche_id is not None:
         niche = db.get(Niche, payload.niche_id)

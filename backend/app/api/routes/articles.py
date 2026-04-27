@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.api.auth import require_admin
 from app.db.session import get_db
 from app.models.article import Article
 from app.schemas.article import ArticleRead, GenerateArticleIn
@@ -22,7 +23,12 @@ def get_article(article_id: int, db: Session = Depends(get_db)) -> Article:
     return article
 
 
-@router.post("/generate", response_model=ArticleRead, status_code=201)
+@router.post(
+    "/generate",
+    response_model=ArticleRead,
+    status_code=201,
+    dependencies=[Depends(require_admin)],
+)
 def generate(payload: GenerateArticleIn, db: Session = Depends(get_db)) -> Article:
     try:
         return generate_article(

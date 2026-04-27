@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_URL, type Niche } from "@/lib/api";
+import { authHeaders } from "@/lib/auth";
 
 export default function GenerateArticleForm({ niches }: { niches: Niche[] }) {
   const router = useRouter();
@@ -20,7 +21,7 @@ export default function GenerateArticleForm({ niches }: { niches: Niche[] }) {
     try {
       const res = await fetch(`${API_URL}/articles/generate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           niche_id: nicheId,
           topic,

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_URL, type Niche } from "@/lib/api";
+import { authHeaders } from "@/lib/auth";
 
 const TYPES = ["pdf", "checklist", "planner", "infographic"] as const;
 
@@ -22,7 +23,7 @@ export default function GenerateProductForm({ niches }: { niches: Niche[] }) {
     try {
       const res = await fetch(`${API_URL}/products/generate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           niche_id: nicheId,
           type,
