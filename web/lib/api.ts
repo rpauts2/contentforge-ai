@@ -13,7 +13,10 @@ export interface Article {
   id: number;
   niche_id: number;
   title: string;
+  slug?: string;
   content: string;
+  meta_description?: string;
+  keywords?: string[];
   status: string;
   platform?: string;
   platform_post_id?: string;
@@ -21,7 +24,25 @@ export interface Article {
   word_count: number;
   provider: string;
   model: string;
+  cover_url?: string;
+  quality_score?: number;
   created_at: string;
+}
+
+export interface ArticleAudit {
+  article_id: number;
+  score: number;
+  word_count: number;
+  keyword_density: number;
+  has_meta_block: boolean;
+  h2_count: number;
+  h3_count: number;
+  forbidden_hits: string[];
+  issues: string[];
+  meta_title?: string;
+  meta_description?: string;
+  meta_slug?: string;
+  meta_keywords?: string[];
 }
 
 export interface Product {

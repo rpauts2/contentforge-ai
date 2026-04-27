@@ -11,7 +11,10 @@ class ArticleRead(BaseModel):
     id: int
     niche_id: int
     title: str
+    slug: str = ""
     content: str
+    meta_description: str = ""
+    keywords: list[str] = []
     status: str
     platform: str
     platform_post_id: str = ""
@@ -19,6 +22,8 @@ class ArticleRead(BaseModel):
     word_count: int
     provider: str
     model: str
+    cover_url: str = ""
+    quality_score: int = 0
     created_at: datetime
 
 
@@ -28,6 +33,25 @@ class GenerateArticleIn(BaseModel):
     keyword: str = ""
     target_word_count: int = 1500
     extra_instructions: str = ""
+    generate_cover: bool = True
+
+
+class ArticleAuditOut(BaseModel):
+    """Quality audit response for /articles/{id}/audit."""
+
+    article_id: int
+    score: int
+    word_count: int
+    keyword_density: float
+    has_meta_block: bool
+    h2_count: int
+    h3_count: int
+    forbidden_hits: list[str]
+    issues: list[str]
+    meta_title: str = ""
+    meta_description: str = ""
+    meta_slug: str = ""
+    meta_keywords: list[str] = []
 
 
 class PublishIn(BaseModel):

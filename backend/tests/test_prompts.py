@@ -25,11 +25,16 @@ def test_system_prompt_contains_all_layers() -> None:
     )
     assert "Криптовалюта" in prompt
     assert "СТРУКТУРА И ТЕМП" in prompt
-    assert "СТИЛЬ (человечность)" in prompt
+    assert "СТИЛЬ" in prompt
     assert "SEO-ОПТИМИЗАЦИЯ" in prompt
     assert "АКТУАЛЬНОСТЬ" in prompt
     assert "bitcoin halving" in prompt
     assert "Hashrate hit ATH" in prompt
+    # Quality self-check + output format layers must always be present.
+    assert "ПЕРЕД ОТВЕТОМ ПРОВЕРЬ" in prompt
+    assert "===META===" in prompt
+    # Anti-cliché list anchors
+    assert "В данной статье" in prompt
 
 
 def test_system_prompt_handles_missing_news() -> None:
@@ -46,4 +51,5 @@ def test_system_prompt_handles_missing_news() -> None:
 def test_user_prompt_minimal() -> None:
     out = build_article_user_prompt(ArticleBrief(topic="Как масштабировать SaaS"))
     assert "Как масштабировать SaaS" in out
-    assert "Markdown" in out
+    assert "H1" in out
+    assert "META" in out

@@ -17,9 +17,13 @@ Some **bold** text.""",
     )
     html = render_html(draft)
     assert "<h1>Test Title</h1>" in html
-    assert "<h1>Heading</h1>" in html
+    # markdown's `toc` extension auto-injects ids; just check the heading text is there.
+    assert ">Heading</h1>" in html
     assert "<li>item 1</li>" in html
     assert "<strong>bold</strong>" in html
+    # TOC must show the H2.
+    assert "Содержание" in html
+    assert "Sub" in html
 
 
 def test_render_html_uses_style_palette() -> None:

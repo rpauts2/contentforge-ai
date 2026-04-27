@@ -26,5 +26,8 @@ class Article(Base, TimestampMixin):
     word_count: Mapped[int] = mapped_column(Integer, default=0)
     provider: Mapped[str] = mapped_column(String(64), default="")
     model: Mapped[str] = mapped_column(String(128), default="")
+    cover_url: Mapped[str] = mapped_column(String(1024), default="")
+    quality_score: Mapped[int] = mapped_column(Integer, default=0)
+    quality_report: Mapped[dict] = mapped_column(JSON, default=dict)
 
     niche = relationship(Niche)

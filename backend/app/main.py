@@ -33,6 +33,9 @@ def _ensure_publisher_columns() -> None:
         return
     patches = [
         "ALTER TABLE articles ADD COLUMN IF NOT EXISTS external_url VARCHAR(1024) DEFAULT ''",
+        "ALTER TABLE articles ADD COLUMN IF NOT EXISTS cover_url VARCHAR(1024) DEFAULT ''",
+        "ALTER TABLE articles ADD COLUMN IF NOT EXISTS quality_score INTEGER DEFAULT 0",
+        "ALTER TABLE articles ADD COLUMN IF NOT EXISTS quality_report JSON DEFAULT '{}'::json",
         "ALTER TABLE products ADD COLUMN IF NOT EXISTS external_url VARCHAR(1024) DEFAULT ''",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_subscription_id VARCHAR(64) DEFAULT ''",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS generations_used INTEGER DEFAULT 0",

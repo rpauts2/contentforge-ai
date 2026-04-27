@@ -34,6 +34,7 @@ export default async function ArticlesPage() {
               <th>Title</th>
               <th>Status</th>
               <th>Words</th>
+              <th>Quality</th>
               <th>Provider</th>
               <th>Publish</th>
               <th>Created</th>
@@ -44,6 +45,14 @@ export default async function ArticlesPage() {
               <tr key={a.id}>
                 <td>{a.id}</td>
                 <td>
+                  {a.cover_url && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={a.cover_url}
+                      alt=""
+                      style={{ width: 40, height: 28, objectFit: "cover", marginRight: 8, verticalAlign: "middle", borderRadius: 3 }}
+                    />
+                  )}
                   {a.external_url ? (
                     <a href={a.external_url} target="_blank" rel="noopener noreferrer">
                       {a.title}
@@ -56,6 +65,9 @@ export default async function ArticlesPage() {
                   <span className="badge">{a.status}</span>
                 </td>
                 <td>{a.word_count}</td>
+                <td>
+                  <QualityBadge score={a.quality_score ?? 0} />
+                </td>
                 <td>
                   {a.provider} / {a.model}
                 </td>
@@ -72,5 +84,19 @@ export default async function ArticlesPage() {
         </table>
       )}
     </div>
+  );
+}
+
+function QualityBadge({ score }: { score: number }) {
+  if (!score) return <span className="badge">—</span>;
+  const tier = score >= 80 ? "high" : score >= 60 ? "mid" : "low";
+  const colour = tier === "high" ? "#3DDC97" : tier === "mid" ? "#fbbf24" : "#f87171";
+  return (
+    <span
+      className="badge"
+      style={{ background: `${colour}22`, color: colour, fontWeight: 600 }}
+    >
+      {score}
+    </span>
   );
 }
