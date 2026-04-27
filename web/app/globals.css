@@ -90,3 +90,52 @@ th {
   background: #1f2937;
   color: #cbd5e1;
 }
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 540px;
+}
+
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form input,
+.form select {
+  background: #0b0f19;
+  color: #e8ecf3;
+  border: 1px solid #1f2937;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+
+.form input:focus,
+.form select:focus {
+  border-color: #fbbf24;
+  outline: none;
+}
+
+button {
+  background: #fbbf24;
+  color: #0b0f19;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.error {
+  color: #f87171;
+  font-size: 13px;
+}

@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export interface Niche {
   id: number;
@@ -31,6 +31,18 @@ export interface Product {
   created_at: string;
 }
 
+export interface NewsRow {
+  id: number;
+  niche_id: number;
+  title: string;
+  url: string;
+  source: string;
+  summary: string;
+  relevance_score: number;
+  published_at: string | null;
+  created_at: string;
+}
+
 async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
   if (!res.ok) {
@@ -43,6 +55,10 @@ export const api = {
   niches: () => getJson<Niche[]>("/niches"),
   articles: (limit = 50) => getJson<Article[]>(`/articles?limit=${limit}`),
   products: (limit = 50) => getJson<Product[]>(`/products?limit=${limit}`),
+  news: (nicheId?: number, limit = 50) =>
+    getJson<NewsRow[]>(
+      `/news?limit=${limit}${nicheId ? `&niche_id=${nicheId}` : ""}`,
+    ),
   systemInfo: () =>
     getJson<{ ai_mode: string; providers_configured: { name: string; tier: string; default_model: string }[] }>(
       "/system/info",

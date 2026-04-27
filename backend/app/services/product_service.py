@@ -52,6 +52,7 @@ def generate_product(
         title=req.title,
         description=user_prompt,
         body_markdown=result.text,
+        style_config=niche.style_config or {},
     )
     pdf_path = render_pdf(draft, output_dir or Path("storage/products"))
     cover_url = generate_cover_url(

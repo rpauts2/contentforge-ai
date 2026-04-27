@@ -11,6 +11,7 @@ const NAV = [
   { href: "/", label: "Дашборд" },
   { href: "/articles", label: "Статьи" },
   { href: "/products", label: "Продукты" },
+  { href: "/news", label: "Новости" },
   { href: "/niches", label: "Ниши" },
   { href: "/analytics", label: "Аналитика" },
 ];

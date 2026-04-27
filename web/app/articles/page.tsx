@@ -1,12 +1,14 @@
-import { api, type Article } from "@/lib/api";
+import { api, type Article, type Niche } from "@/lib/api";
+import GenerateArticleForm from "@/components/GenerateArticleForm";
 
 export const dynamic = "force-dynamic";
 
 export default async function ArticlesPage() {
   let articles: Article[] = [];
+  let niches: Niche[] = [];
   let error: string | null = null;
   try {
-    articles = await api.articles();
+    [articles, niches] = await Promise.all([api.articles(), api.niches()]);
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
@@ -15,11 +17,8 @@ export default async function ArticlesPage() {
     <div>
       <h2>Статьи</h2>
       {error && <div className="card">Ошибка: {error}</div>}
-      {!error && articles.length === 0 && (
-        <div className="card">
-          Статей пока нет. Сгенерируй первую через <code>POST /articles/generate</code> или Telegram-бота.
-        </div>
-      )}
+      {!error && niches.length > 0 && <GenerateArticleForm niches={niches} />}
+      {!error && articles.length === 0 && <div className="card">Статей пока нет.</div>}
       {!error && articles.length > 0 && (
         <table>
           <thead>

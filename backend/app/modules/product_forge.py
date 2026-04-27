@@ -1,16 +1,19 @@
 """ProductForge — генерация цифровых продуктов.
 
-В MVP реализована минимальная цепочка:
+Цепочка:
 1. AI генерирует контент гайда / чек-листа в Markdown.
-2. ``render_pdf`` рендерит Markdown -> HTML -> PDF (WeasyPrint).
-3. Обложка и автопубликация на Etsy — заглушки, см. README.
+2. ``render_pdf`` превращает Markdown в HTML с CSS под нишу и рендерит PDF
+   через WeasyPrint (если нативные либы доступны), иначе сохраняет HTML.
+3. Обложка — заглушка, реальная генерация (SD/FLUX) подключается позже.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from html import escape
 from pathlib import Path
 
+import markdown as md_lib
 from loguru import logger
 
 
@@ -21,15 +24,16 @@ class ProductDraft:
     description: str
     body_markdown: str
     cover_url: str = ""
+    style_config: dict | None = None
 
 
 def render_pdf(draft: ProductDraft, output_dir: Path) -> Path:
-    """Render a Markdown body to a PDF file. Returns path to the PDF."""
+    """Render a Markdown body to a PDF file. Returns path to the PDF (or HTML fallback)."""
     output_dir.mkdir(parents=True, exist_ok=True)
     safe_name = "".join(c if c.isalnum() else "_" for c in draft.title)[:80] or "product"
     pdf_path = output_dir / f"{safe_name}.pdf"
 
-    html = _markdown_to_html(draft.title, draft.body_markdown)
+    html = render_html(draft)
     try:
         from weasyprint import HTML
 
@@ -41,21 +45,46 @@ def render_pdf(draft: ProductDraft, output_dir: Path) -> Path:
     return pdf_path
 
 
-def _markdown_to_html(title: str, body: str) -> str:
-    # Минимальный, без зависимости от python-markdown — для скелета достаточно.
-    body_html = body.replace("\n\n", "</p><p>")
+def render_html(draft: ProductDraft) -> str:
+    body_html = md_lib.markdown(
+        draft.body_markdown,
+        extensions=["extra", "sane_lists", "tables"],
+    )
+    style = draft.style_config or {}
+    palette = style.get("colors") or ["#0F2D52", "#FF8A3D", "#FFFFFF"]
+    primary = palette[0]
+    accent = palette[1] if len(palette) > 1 else "#FF8A3D"
+    fonts = style.get("fonts") or ["Helvetica Neue", "Arial"]
+    font_family = ", ".join(f"'{f}'" if " " in f else f for f in fonts) + ", sans-serif"
+    title_html = escape(draft.title)
+    cover_block = (
+        f'<div class="cover"><img src="{escape(draft.cover_url)}" alt=""/></div>'
+        if draft.cover_url
+        else ""
+    )
     return f"""<!doctype html>
 <html lang="ru"><head>
   <meta charset="utf-8"/>
-  <title>{title}</title>
+  <title>{title_html}</title>
   <style>
-    body {{ font-family: 'Helvetica Neue', Arial, sans-serif; max-width: 720px; margin: 40px auto; line-height: 1.55; }}
-    h1 {{ font-size: 28px; margin-bottom: 0.4em; }}
+    @page {{ size: A4; margin: 24mm; }}
+    body {{ font-family: {font_family}; line-height: 1.55; color: #111; }}
+    h1 {{ color: {primary}; font-size: 28px; margin-bottom: 0.4em; border-bottom: 3px solid {accent}; padding-bottom: 6px; }}
+    h2 {{ color: {primary}; font-size: 20px; margin-top: 1.4em; }}
+    h3 {{ color: {primary}; font-size: 16px; }}
     p {{ margin: 0.6em 0; }}
+    ul, ol {{ padding-left: 1.4em; }}
+    li {{ margin: 0.25em 0; }}
+    table {{ border-collapse: collapse; width: 100%; }}
+    th, td {{ border: 1px solid #ddd; padding: 6px 8px; text-align: left; }}
+    th {{ background: {accent}22; }}
+    blockquote {{ border-left: 4px solid {accent}; margin: 1em 0; padding: 0.4em 1em; color: #555; }}
+    .cover img {{ width: 100%; max-height: 320px; object-fit: cover; }}
   </style>
 </head><body>
-  <h1>{title}</h1>
-  <p>{body_html}</p>
+  {cover_block}
+  <h1>{title_html}</h1>
+  {body_html}
 </body></html>"""
 
 

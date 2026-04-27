@@ -33,6 +33,11 @@ DEFAULT_NICHES: list[NicheSpec] = [
             "colors": ["#0B0F19", "#F7B500", "#3DDC97"],
             "fonts": ["Inter", "JetBrains Mono"],
             "design": "data-heavy, charts, dark theme",
+            "rss_feeds": [
+                "https://cointelegraph.com/rss",
+                "https://decrypt.co/feed",
+            ],
+            "subreddits": ["CryptoCurrency", "CryptoMarkets"],
         },
     ),
     NicheSpec(
@@ -47,6 +52,11 @@ DEFAULT_NICHES: list[NicheSpec] = [
             "colors": ["#0F2D52", "#FF8A3D", "#FFFFFF"],
             "fonts": ["Roboto", "Merriweather"],
             "design": "clean, icons, charts, navy + orange",
+            "rss_feeds": [
+                "https://hbr.org/topic/subject/strategy/rss",
+                "https://feeds.feedburner.com/TheStartupBlog",
+            ],
+            "subreddits": ["startups", "Entrepreneur"],
         },
     ),
     NicheSpec(
@@ -61,6 +71,10 @@ DEFAULT_NICHES: list[NicheSpec] = [
             "colors": ["#FFFFFF", "#A8E6CF", "#F4E1C1"],
             "fonts": ["Open Sans", "Lora"],
             "design": "natural, food/nature photography, soft palette",
+            "rss_feeds": [
+                "https://examine.com/feed/",
+            ],
+            "subreddits": ["Nutrition", "fitness"],
         },
     ),
 ]
