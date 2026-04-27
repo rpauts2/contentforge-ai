@@ -10,6 +10,7 @@ from app.models.niche import Niche
 from app.models.product import Product
 from app.modules.product_forge import ProductDraft, generate_cover_url, render_pdf
 from app.modules.storage import get_storage
+from app.prompts.builder import PRODUCT_SYSTEM_PROMPT, build_product_user_prompt
 from app.services.ai_engine import get_ai_engine
 
 
@@ -23,13 +24,6 @@ class GenerateProductRequest:
     mode_override: str | None = None
 
 
-_PRODUCT_SYSTEM_PROMPT = """\
-Ты — продакт-дизайнер цифровых продуктов. Делаешь чек-листы, гайды и планеры,
-которые продаются на Etsy и Creative Market. Пишешь чётко, по делу, без воды.
-Структура: короткое введение → блоки с задачами → финальный чек-листинг.
-Возвращай готовый Markdown с H1/H2 и списками."""
-
-
 def generate_product(
     db: Session, req: GenerateProductRequest, *, output_dir: Path | None = None
 ) -> Product:
@@ -37,17 +31,17 @@ def generate_product(
     if niche is None:
         raise ValueError(f"Niche {req.niche_id} not found")
 
-    user_prompt = (
-        f"Сделай цифровой продукт типа «{req.type}» в нише «{niche.name}».\n"
-        f"Заголовок: {req.title}\n"
-        f"Аудитория: {req.target_audience}\n"
+    user_prompt = build_product_user_prompt(
+        niche_name=niche.name,
+        product_type=req.type,
+        title=req.title,
+        target_audience=req.target_audience,
+        extra_instructions=req.extra_instructions,
     )
-    if req.extra_instructions:
-        user_prompt += f"Дополнительно: {req.extra_instructions}\n"
 
     engine = get_ai_engine()
     result = engine.complete(
-        system=_PRODUCT_SYSTEM_PROMPT,
+        system=PRODUCT_SYSTEM_PROMPT,
         user=user_prompt,
         max_tokens=4000,
         temperature=0.7,

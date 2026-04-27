@@ -7,8 +7,10 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.models.article import Article
 from app.models.user import User
+from app.modules.content_quality import score_article
 from app.modules.publisher import get_publisher
 from app.schemas.article import (
+    ArticleAuditOut,
     ArticleRead,
     GenerateArticleIn,
     PublishIn,
@@ -55,6 +57,7 @@ def generate(
                 target_word_count=payload.target_word_count,
                 extra_instructions=payload.extra_instructions,
                 mode_override=mode_override,
+                generate_cover=payload.generate_cover,
             ),
         )
     except ValueError as exc:
@@ -86,6 +89,31 @@ def _enforce_quota(user: User | None) -> None:
                 "Upgrade to paid plan via /billing/checkout."
             ),
         )
+
+
+@router.get("/{article_id}/audit", response_model=ArticleAuditOut)
+def audit_article(article_id: int, db: Session = Depends(get_db)) -> ArticleAuditOut:
+    article = db.get(Article, article_id)
+    if not article:
+        raise HTTPException(status_code=404, detail="article not found")
+    target = max(article.word_count or 1500, 100)
+    keyword = article.keywords[0] if article.keywords else ""
+    report = score_article(article.content, target_word_count=target, keyword=keyword)
+    return ArticleAuditOut(
+        article_id=article.id,
+        score=report.score,
+        word_count=report.word_count,
+        keyword_density=report.keyword_density,
+        has_meta_block=report.has_meta_block,
+        h2_count=report.h2_count,
+        h3_count=report.h3_count,
+        forbidden_hits=report.forbidden_hits,
+        issues=report.issues,
+        meta_title=report.meta.title,
+        meta_description=report.meta.description,
+        meta_slug=report.meta.slug,
+        meta_keywords=report.meta.keywords,
+    )
 
 
 @router.post(

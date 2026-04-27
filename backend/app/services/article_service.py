@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
+from loguru import logger
 from sqlalchemy.orm import Session
 
 from app.models.article import Article
 from app.models.niche import Niche
+from app.modules.content_quality import score_article
+from app.modules.cover_generator import CoverRequest, generate_and_upload_cover
 from app.modules.news_scraper import scrape_for_niche
 from app.prompts.builder import (
     ArticleBrief,
@@ -23,6 +26,7 @@ class GenerateArticleRequest:
     target_word_count: int = 1500
     extra_instructions: str = ""
     mode_override: str | None = None
+    generate_cover: bool = True
 
 
 def generate_article(db: Session, req: GenerateArticleRequest) -> Article:
@@ -31,7 +35,7 @@ def generate_article(db: Session, req: GenerateArticleRequest) -> Article:
         raise ValueError(f"Niche {req.niche_id} not found")
 
     news = scrape_for_niche(niche.slug, [req.keyword] if req.keyword else [])
-    news_snippets = [f"{n.title} — {n.source}" for n in news[:3]]
+    news_snippets = [f"{n.title} — {n.source}" for n in news[:5]]
 
     system = build_article_system_prompt(
         niche_name=niche.name,
@@ -58,17 +62,51 @@ def generate_article(db: Session, req: GenerateArticleRequest) -> Article:
         mode_override=req.mode_override,
     )
 
+    report = score_article(
+        result.text, target_word_count=req.target_word_count, keyword=req.keyword
+    )
+
+    title = report.meta.title or req.topic
+    slug = report.meta.slug
+    meta_description = report.meta.description[:320]
+    keywords = report.meta.keywords or ([req.keyword] if req.keyword else [])
+
+    cover_url = ""
+    if req.generate_cover:
+        try:
+            cover_url = generate_and_upload_cover(
+                CoverRequest(
+                    title=title,
+                    niche_slug=niche.slug,
+                    style_config=niche.style_config or {},
+                    product_type="article",
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 — degrade gracefully
+            logger.warning("article cover generation failed: {}", exc)
+
     article = Article(
         niche_id=niche.id,
-        title=req.topic,
+        title=title,
+        slug=slug,
         content=result.text,
-        keywords=[req.keyword] if req.keyword else [],
+        meta_description=meta_description,
+        keywords=keywords,
         status="draft",
         provider=result.provider,
         model=result.model,
-        word_count=len(result.text.split()),
+        word_count=report.word_count,
+        cover_url=cover_url,
+        quality_score=report.score,
+        quality_report=_report_to_dict(report),
     )
     db.add(article)
     db.commit()
     db.refresh(article)
     return article
+
+
+def _report_to_dict(report) -> dict:  # noqa: ANN001 — local helper
+    data = asdict(report)
+    # `meta` nested dataclass is already plain via asdict; cast keywords to list.
+    return data
