@@ -1,17 +1,24 @@
-import { api, type Article, type Niche } from "@/lib/api";
+import { api, type Article, type Niche, type SystemInfo } from "@/lib/api";
 import GenerateArticleForm from "@/components/GenerateArticleForm";
+import PublishArticleButton from "@/components/PublishArticleButton";
 
 export const dynamic = "force-dynamic";
 
 export default async function ArticlesPage() {
   let articles: Article[] = [];
   let niches: Niche[] = [];
+  let info: SystemInfo | null = null;
   let error: string | null = null;
   try {
-    [articles, niches] = await Promise.all([api.articles(), api.niches()]);
+    [articles, niches, info] = await Promise.all([
+      api.articles(),
+      api.niches(),
+      api.systemInfo(),
+    ]);
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
+  const wpOk = info?.publishers?.wordpress ?? false;
 
   return (
     <div>
@@ -28,6 +35,7 @@ export default async function ArticlesPage() {
               <th>Status</th>
               <th>Words</th>
               <th>Provider</th>
+              <th>Publish</th>
               <th>Created</th>
             </tr>
           </thead>
@@ -35,13 +43,27 @@ export default async function ArticlesPage() {
             {articles.map((a) => (
               <tr key={a.id}>
                 <td>{a.id}</td>
-                <td>{a.title}</td>
+                <td>
+                  {a.external_url ? (
+                    <a href={a.external_url} target="_blank" rel="noopener noreferrer">
+                      {a.title}
+                    </a>
+                  ) : (
+                    a.title
+                  )}
+                </td>
                 <td>
                   <span className="badge">{a.status}</span>
                 </td>
                 <td>{a.word_count}</td>
                 <td>
                   {a.provider} / {a.model}
+                </td>
+                <td>
+                  <PublishArticleButton
+                    articleId={a.id}
+                    wordpressConfigured={wpOk}
+                  />
                 </td>
                 <td>{new Date(a.created_at).toLocaleString()}</td>
               </tr>

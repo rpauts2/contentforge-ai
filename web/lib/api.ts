@@ -15,6 +15,9 @@ export interface Article {
   title: string;
   content: string;
   status: string;
+  platform?: string;
+  platform_post_id?: string;
+  external_url?: string;
   word_count: number;
   provider: string;
   model: string;
@@ -30,6 +33,9 @@ export interface Product {
   files: string[];
   cover_url: string;
   status: string;
+  platform?: string;
+  etsy_listing_id?: string;
+  external_url?: string;
   created_at: string;
 }
 
@@ -71,10 +77,16 @@ export interface ProviderInfo {
   default_model: string;
 }
 
+export interface PublishersMap {
+  wordpress: boolean;
+  etsy: boolean;
+}
+
 export interface SystemInfo {
   ai_mode: "free" | "paid" | "auto";
   auth_required: boolean;
   providers_configured: ProviderInfo[];
   providers_free: ProviderInfo[];
   providers_paid: ProviderInfo[];
+  publishers?: PublishersMap;
 }

@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from app.api.auth import require_admin
 from app.core.config import settings
+from app.modules.publisher import available_publishers
 from app.services.ai_engine import get_ai_engine
 
 router = APIRouter()
@@ -28,6 +29,7 @@ def info() -> dict:
             {"name": p.name, "default_model": p.default_model}
             for p in engine.configured_providers("paid")
         ],
+        "publishers": available_publishers(),
     }
 
 

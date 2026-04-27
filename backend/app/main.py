@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import OperationalError
 
 from app.api.router import api_router
@@ -19,6 +19,28 @@ from app.models import register_all_models
 from app.models.niche import Niche
 from app.prompts.niches import DEFAULT_NICHES
 from app.scheduler import start_scheduler, stop_scheduler
+
+
+def _ensure_publisher_columns() -> None:
+    """Idempotent schema patch: add columns introduced after initial create_all().
+
+    Alembic проект пока пустой (рефакторим постепенно), а create_all() не
+    делает ALTER TABLE. Здесь лёгкая миграция на Postgres через
+    ADD COLUMN IF NOT EXISTS — чтобы локальные dev-БД и тестовые runtime DB
+    не требовали ручного пересоздания при добавлении publish-полей.
+    """
+    if engine.dialect.name != "postgresql":
+        return
+    patches = [
+        "ALTER TABLE articles ADD COLUMN IF NOT EXISTS external_url VARCHAR(1024) DEFAULT ''",
+        "ALTER TABLE products ADD COLUMN IF NOT EXISTS external_url VARCHAR(1024) DEFAULT ''",
+    ]
+    with engine.begin() as conn:
+        for sql in patches:
+            try:
+                conn.execute(text(sql))
+            except Exception as exc:  # noqa: BLE001 — best-effort patch
+                logger.warning("schema patch failed ({}): {}", sql, exc)
 
 
 def _seed_default_niches() -> None:
@@ -50,6 +72,7 @@ async def lifespan(app: FastAPI):
     register_all_models()
     try:
         Base.metadata.create_all(bind=engine)
+        _ensure_publisher_columns()
         _seed_default_niches()
     except OperationalError as exc:
         logger.warning("DB not reachable on startup, skipping seed: {}", exc)

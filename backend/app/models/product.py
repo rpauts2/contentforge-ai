@@ -22,6 +22,7 @@ class Product(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(32), default="draft", nullable=False)
     platform: Mapped[str] = mapped_column(String(64), default="")
     etsy_listing_id: Mapped[str] = mapped_column(String(128), default="")
+    external_url: Mapped[str] = mapped_column(String(1024), default="")
     sales_count: Mapped[int] = mapped_column(Integer, default=0)
     views_count: Mapped[int] = mapped_column(Integer, default=0)
     favorites_count: Mapped[int] = mapped_column(Integer, default=0)
