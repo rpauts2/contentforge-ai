@@ -27,6 +27,8 @@ export interface Product {
   type: string;
   title: string;
   description: string;
+  files: string[];
+  cover_url: string;
   status: string;
   created_at: string;
 }

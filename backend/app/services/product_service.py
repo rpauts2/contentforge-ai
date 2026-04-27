@@ -5,9 +5,11 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.niche import Niche
 from app.models.product import Product
 from app.modules.product_forge import ProductDraft, generate_cover_url, render_pdf
+from app.modules.storage import get_storage
 from app.services.ai_engine import get_ai_engine
 
 
@@ -54,7 +56,15 @@ def generate_product(
         body_markdown=result.text,
         style_config=niche.style_config or {},
     )
-    pdf_path = render_pdf(draft, output_dir or Path("storage/products"))
+    pdf_dir = output_dir or Path(settings.storage_local_dir) / "products"
+    pdf_path = render_pdf(draft, pdf_dir)
+
+    storage = get_storage()
+    pdf_bytes = pdf_path.read_bytes()
+    content_type = "application/pdf" if pdf_path.suffix == ".pdf" else "text/html"
+    pdf_key = f"products/{niche.slug}/{pdf_path.name}"
+    pdf_url = storage.put_bytes(pdf_key, pdf_bytes, content_type)
+
     cover_url = generate_cover_url(
         title=req.title, niche_slug=niche.slug, style_config=niche.style_config or {}
     )
@@ -64,7 +74,7 @@ def generate_product(
         type=req.type,
         title=req.title,
         description=result.text,
-        files=[str(pdf_path)],
+        files=[pdf_url],
         cover_url=cover_url,
         status="draft",
     )

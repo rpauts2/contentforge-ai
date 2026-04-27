@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from loguru import logger
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 
 from app.api.router import api_router
+from app.core.config import settings
 from app.core.logging import configure_logging
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
@@ -66,6 +69,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+_storage_dir = Path(settings.storage_local_dir)
+_storage_dir.mkdir(parents=True, exist_ok=True)
+_static_mount = settings.storage_public_base_url
+if _static_mount.startswith("/"):
+    app.mount(_static_mount, StaticFiles(directory=str(_storage_dir)), name="storage")
 
 app.include_router(api_router)
 
