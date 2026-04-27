@@ -62,7 +62,19 @@ export const api = {
       `/news?limit=${limit}${nicheId ? `&niche_id=${nicheId}` : ""}`,
     ),
   systemInfo: () =>
-    getJson<{ ai_mode: string; providers_configured: { name: string; tier: string; default_model: string }[] }>(
-      "/system/info",
-    ),
+    getJson<SystemInfo>("/system/info"),
 };
+
+export interface ProviderInfo {
+  name: string;
+  tier?: string;
+  default_model: string;
+}
+
+export interface SystemInfo {
+  ai_mode: "free" | "paid" | "auto";
+  auth_required: boolean;
+  providers_configured: ProviderInfo[];
+  providers_free: ProviderInfo[];
+  providers_paid: ProviderInfo[];
+}

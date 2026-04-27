@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { API_URL } from "@/lib/api";
+import { authHeaders } from "@/lib/auth";
 
 export default function ScrapeNewsButton({ nicheId }: { nicheId?: number }) {
   const router = useRouter();
@@ -15,7 +16,7 @@ export default function ScrapeNewsButton({ nicheId }: { nicheId?: number }) {
     try {
       const res = await fetch(`${API_URL}/news/scrape`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ niche_id: nicheId ?? null, keywords: [] }),
       });
       if (!res.ok) {

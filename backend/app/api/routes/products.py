@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.api.auth import require_admin
 from app.db.session import get_db
 from app.models.product import Product
 from app.schemas.product import GenerateProductIn, ProductRead
@@ -22,7 +23,12 @@ def get_product(product_id: int, db: Session = Depends(get_db)) -> Product:
     return product
 
 
-@router.post("/generate", response_model=ProductRead, status_code=201)
+@router.post(
+    "/generate",
+    response_model=ProductRead,
+    status_code=201,
+    dependencies=[Depends(require_admin)],
+)
 def generate(payload: GenerateProductIn, db: Session = Depends(get_db)) -> Product:
     try:
         return generate_product(

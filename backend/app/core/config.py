@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     backend_port: int = 8000
     log_level: str = "INFO"
     secret_key: str = "change-me-in-production"
+    # Admin token gates write endpoints (generate, scrape, mode switch).
+    # If empty, write endpoints are open (dev mode).
+    admin_api_token: str = ""
 
     # Database
     database_url: str = Field(
