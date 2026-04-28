@@ -127,6 +127,9 @@ export interface PublishersMap {
   payhip: boolean;
   digiseller: boolean;
   devto: boolean;
+  hashnode: boolean;
+  ghost: boolean;
+  telegram_channel: boolean;
 }
 
 export interface BillingInfo {

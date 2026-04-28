@@ -4,12 +4,21 @@ import { useState } from "react";
 import { API_URL, type PublishersMap } from "@/lib/api";
 import { authHeaders } from "@/lib/auth";
 
-type Platform = "dry_run" | "wordpress" | "devto";
+type Platform =
+  | "dry_run"
+  | "wordpress"
+  | "devto"
+  | "hashnode"
+  | "ghost"
+  | "telegram_channel";
 
 const ARTICLE_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap | null }[] = [
   { id: "dry_run", label: "dry_run", key: null },
   { id: "wordpress", label: "WordPress", key: "wordpress" },
+  { id: "ghost", label: "Ghost", key: "ghost" },
   { id: "devto", label: "Dev.to", key: "devto" },
+  { id: "hashnode", label: "Hashnode", key: "hashnode" },
+  { id: "telegram_channel", label: "Telegram channel", key: "telegram_channel" },
 ];
 
 interface Props {

@@ -20,6 +20,10 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
+import json as _json
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any
@@ -493,6 +497,246 @@ class DevtoPublisher(Publisher):
         )
 
 
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+class HashnodePublisher(Publisher):
+    """Hashnode GraphQL API. Creates a draft post under the given publication.
+
+    Requires HASHNODE_API_KEY (personal access token) + HASHNODE_PUBLICATION_ID.
+    """
+
+    platform = "hashnode"
+    _endpoint = "https://gql.hashnode.com"
+
+    def __init__(self, *, api_key: str, publication_id: str) -> None:
+        self._api_key = api_key
+        self._publication_id = publication_id
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        mutation = (
+            "mutation PublishDraft($input: CreateDraftInput!) {"
+            " createDraft(input: $input) { draft { id slug } } }"
+        )
+        tags_in = meta.get("keywords", [])
+        if isinstance(tags_in, str):
+            tags_in = [t.strip() for t in tags_in.split(",") if t.strip()]
+        tags = []
+        if isinstance(tags_in, list):
+            for t in tags_in[:5]:
+                slug = str(t).lower().replace(" ", "-")
+                if slug:
+                    tags.append({"slug": slug, "name": str(t)})
+        variables: dict[str, Any] = {
+            "input": {
+                "title": title[:250],
+                "contentMarkdown": content,
+                "publicationId": self._publication_id,
+                "tags": tags,
+            }
+        }
+        subtitle = str(meta.get("meta_description", ""))[:200]
+        if subtitle:
+            variables["input"]["subtitle"] = subtitle
+        try:
+            with httpx.Client(timeout=_HTTP_TIMEOUT) as client:
+                resp = client.post(
+                    self._endpoint,
+                    json={"query": mutation, "variables": variables},
+                    headers={
+                        "Authorization": self._api_key,
+                        "Content-Type": "application/json",
+                    },
+                )
+                resp.raise_for_status()
+                data: Any = resp.json()
+            if isinstance(data, dict) and data.get("errors"):
+                err = data["errors"][0].get("message", "hashnode error")
+                return PublishResult(success=False, platform=self.platform, error=str(err))
+            draft: dict[str, Any] = {}
+            if isinstance(data, dict):
+                payload = data.get("data", {}) or {}
+                draft = (payload.get("createDraft", {}) or {}).get("draft", {}) or {}
+            draft_id = str(draft.get("id", ""))
+            return PublishResult(
+                success=True,
+                platform=self.platform,
+                external_id=draft_id,
+                url=f"https://hashnode.com/draft/{draft_id}" if draft_id else "",
+                needs_manual_review=True,
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("hashnode publish_article failed: {}", exc)
+            return PublishResult(success=False, platform=self.platform, error=str(exc))
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        return PublishResult(
+            success=False,
+            platform=self.platform,
+            error="hashnode does not support products; use publish_article",
+        )
+
+
+class GhostPublisher(Publisher):
+    """Ghost Admin API v5. Posts draft articles.
+
+    GHOST_ADMIN_API_KEY format is "<id>:<secret-hex>". We build a short-lived
+    HS256 JWT per request (5-min validity).
+    """
+
+    platform = "ghost"
+
+    def __init__(self, *, base_url: str, admin_api_key: str) -> None:
+        self._base = base_url.rstrip("/")
+        if ":" not in admin_api_key:
+            raise ValueError("ghost admin api key must be '<id>:<hex-secret>'")
+        key_id, secret_hex = admin_api_key.split(":", 1)
+        self._key_id = key_id
+        self._secret = bytes.fromhex(secret_hex)
+
+    def _jwt(self) -> str:
+        header = _b64url(_json.dumps({"alg": "HS256", "typ": "JWT", "kid": self._key_id}).encode())
+        now = int(time.time())
+        payload = _b64url(
+            _json.dumps({"iat": now, "exp": now + 300, "aud": "/admin/"}).encode()
+        )
+        signing_input = f"{header}.{payload}".encode("ascii")
+        sig = hmac.new(self._secret, signing_input, hashlib.sha256).digest()
+        return f"{header}.{payload}.{_b64url(sig)}"
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        post: dict[str, Any] = {
+            "title": title[:255],
+            "html": content,
+            "status": "draft",
+        }
+        excerpt = str(meta.get("meta_description", ""))[:300]
+        if excerpt:
+            post["custom_excerpt"] = excerpt
+        tags_in = meta.get("keywords", [])
+        if isinstance(tags_in, list) and tags_in:
+            post["tags"] = [{"name": str(t)[:50]} for t in tags_in[:5]]
+        try:
+            with httpx.Client(timeout=_HTTP_TIMEOUT) as client:
+                resp = client.post(
+                    f"{self._base}/ghost/api/admin/posts/?source=html",
+                    json={"posts": [post]},
+                    headers={
+                        "Authorization": f"Ghost {self._jwt()}",
+                        "Content-Type": "application/json",
+                    },
+                )
+                resp.raise_for_status()
+                data: Any = resp.json()
+            posts: list[Any] = []
+            if isinstance(data, dict):
+                posts = data.get("posts", []) or []
+            if not posts:
+                return PublishResult(
+                    success=False, platform=self.platform, error="ghost: empty posts in response"
+                )
+            created = posts[0] if isinstance(posts[0], dict) else {}
+            return PublishResult(
+                success=True,
+                platform=self.platform,
+                external_id=str(created.get("id", "")),
+                url=str(created.get("url", "")),
+                needs_manual_review=True,
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("ghost publish_article failed: {}", exc)
+            return PublishResult(success=False, platform=self.platform, error=str(exc))
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        return PublishResult(
+            success=False,
+            platform=self.platform,
+            error="ghost does not support products; use publish_article",
+        )
+
+
+class TelegramChannelPublisher(Publisher):
+    """Posts an announcement of the article/product into a Telegram channel.
+
+    Needs the bot (TELEGRAM_BOT_TOKEN) to be admin of the channel. Posts are
+    **not** drafts — they're live as soon as sendMessage succeeds. Content is
+    truncated to Telegram's 4096-char limit and converted to a short teaser
+    with a link if meta.url is provided.
+    """
+
+    platform = "telegram_channel"
+
+    def __init__(self, *, bot_token: str, channel_id: str) -> None:
+        self._token = bot_token
+        self._channel_id = channel_id
+
+    def _send(self, text: str) -> dict:
+        url = f"https://api.telegram.org/bot{self._token}/sendMessage"
+        with httpx.Client(timeout=_HTTP_TIMEOUT) as client:
+            resp = client.post(
+                url,
+                json={
+                    "chat_id": self._channel_id,
+                    "text": text,
+                    "parse_mode": "HTML",
+                    "disable_web_page_preview": False,
+                },
+            )
+            resp.raise_for_status()
+            out: Any = resp.json()
+            if not isinstance(out, dict):
+                raise ValueError(f"unexpected response type: {type(out)}")
+            return out
+
+    @staticmethod
+    def _teaser(title: str, body: str, url: str = "") -> str:
+        header = f"<b>{title[:200]}</b>"
+        lead = body.strip().split("\n\n", 1)[0][:900]
+        parts = [header, lead]
+        if url:
+            parts.append(f'<a href="{url}">Читать полностью</a>')
+        result = "\n\n".join(p for p in parts if p)
+        return result[:4000]
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        try:
+            text = self._teaser(title, content, url=str(meta.get("url", "")))
+            data = self._send(text)
+            msg = data.get("result", {}) if isinstance(data, dict) else {}
+            if not isinstance(msg, dict):
+                msg = {}
+            msg_id = str(msg.get("message_id", ""))
+            chat = msg.get("chat", {}) if isinstance(msg.get("chat"), dict) else {}
+            username = chat.get("username", "") if isinstance(chat, dict) else ""
+            post_url = (
+                f"https://t.me/{username}/{msg_id}" if username and msg_id else ""
+            )
+            return PublishResult(
+                success=True,
+                platform=self.platform,
+                external_id=msg_id,
+                url=post_url,
+                needs_manual_review=False,
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("telegram_channel publish_article failed: {}", exc)
+            return PublishResult(success=False, platform=self.platform, error=str(exc))
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        return self.publish_article(
+            title=title,
+            content=description,
+            meta={"url": meta.get("url", "")},
+        )
+
+
 def get_publisher(platform: str) -> Publisher:
     """Factory. Возвращает реальный publisher если есть креденшлы, иначе DryRun."""
     p = (platform or "").lower().strip()
@@ -537,6 +781,34 @@ def get_publisher(platform: str) -> Publisher:
             return DevtoPublisher(api_key=settings.devto_api_key)
         logger.info("devto creds missing → dry_run")
         return DryRunPublisher()
+    if p == "hashnode":
+        if settings.hashnode_api_key and settings.hashnode_publication_id:
+            return HashnodePublisher(
+                api_key=settings.hashnode_api_key,
+                publication_id=settings.hashnode_publication_id,
+            )
+        logger.info("hashnode creds missing → dry_run")
+        return DryRunPublisher()
+    if p == "ghost":
+        if settings.ghost_url and settings.ghost_admin_api_key:
+            try:
+                return GhostPublisher(
+                    base_url=settings.ghost_url,
+                    admin_api_key=settings.ghost_admin_api_key,
+                )
+            except ValueError as exc:
+                logger.warning("ghost config invalid: {}", exc)
+                return DryRunPublisher()
+        logger.info("ghost creds missing → dry_run")
+        return DryRunPublisher()
+    if p == "telegram_channel":
+        if settings.telegram_bot_token and settings.telegram_channel_id:
+            return TelegramChannelPublisher(
+                bot_token=settings.telegram_bot_token,
+                channel_id=settings.telegram_channel_id,
+            )
+        logger.info("telegram_channel creds missing → dry_run")
+        return DryRunPublisher()
     return DryRunPublisher()
 
 
@@ -555,4 +827,9 @@ def available_publishers() -> dict[str, bool]:
         "payhip": bool(settings.payhip_api_key),
         "digiseller": bool(settings.digiseller_api_key and settings.digiseller_seller_id),
         "devto": bool(settings.devto_api_key),
+        "hashnode": bool(settings.hashnode_api_key and settings.hashnode_publication_id),
+        "ghost": bool(settings.ghost_url and settings.ghost_admin_api_key),
+        "telegram_channel": bool(
+            settings.telegram_bot_token and settings.telegram_channel_id
+        ),
     }

@@ -4,7 +4,14 @@ import { useState } from "react";
 import { API_URL, type PublishersMap } from "@/lib/api";
 import { authHeaders } from "@/lib/auth";
 
-type Platform = "dry_run" | "etsy" | "wordpress" | "gumroad" | "payhip" | "digiseller";
+type Platform =
+  | "dry_run"
+  | "etsy"
+  | "wordpress"
+  | "gumroad"
+  | "payhip"
+  | "digiseller"
+  | "telegram_channel";
 
 const PRODUCT_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap | null }[] = [
   { id: "dry_run", label: "dry_run", key: null },
@@ -13,6 +20,7 @@ const PRODUCT_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap
   { id: "digiseller", label: "Digiseller (RU)", key: "digiseller" },
   { id: "etsy", label: "Etsy", key: "etsy" },
   { id: "wordpress", label: "WordPress", key: "wordpress" },
+  { id: "telegram_channel", label: "Telegram channel", key: "telegram_channel" },
 ];
 
 interface Props {
