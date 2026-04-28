@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.models.article import Article
 from app.models.user import User
-from app.modules import publish_limits
+from app.modules import ai_detection, publish_limits
 from app.modules.content_quality import score_article
 from app.modules.publisher import get_publisher
 from app.schemas.article import (
@@ -129,6 +129,33 @@ def publish(
     if not article:
         raise HTTPException(status_code=404, detail="article not found")
     publisher = get_publisher(payload.platform)
+
+    if ai_detection.needs_check(publisher.platform):
+        detection = ai_detection.check_text(article.content)
+        if not detection.human_enough:
+            msg = (
+                f"ai_detection_blocked: {detection.provider} scored "
+                f"{detection.ai_score:.2f} (max allowed "
+                f"{settings.ai_detection_max_score:.2f}). Regenerate with a "
+                f"different seed or lower the quality bar."
+            )
+            publish_limits.record(
+                db,
+                platform=publisher.platform,
+                subject_type="article",
+                subject_id=article.id,
+                success=False,
+                error=msg,
+            )
+            db.commit()
+            return PublishResultOut(
+                success=False,
+                platform=publisher.platform,
+                external_id="",
+                url="",
+                error=msg,
+                needs_manual_review=False,
+            )
 
     decision = publish_limits.check(db, publisher.platform)
     if not decision.allowed:
