@@ -1,0 +1,46 @@
+# Fly.io deployment for the Next.js dashboard.
+#
+# Create once:
+#   fly apps create contentforge-web
+#   fly secrets set -a contentforge-web \
+#       NEXT_PUBLIC_API_URL=https://contentforge-backend.fly.dev
+#
+# Deploy:
+#   fly deploy -c deploy/fly/web.toml --dockerfile web/Dockerfile --context web
+
+app = "contentforge-web"
+primary_region = "fra"
+
+[build]
+  dockerfile = "web/Dockerfile"
+
+[env]
+  PORT = "3000"
+  NODE_ENV = "production"
+
+[[services]]
+  internal_port = 3000
+  protocol = "tcp"
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[services.ports]]
+    port = 80
+    handlers = ["http"]
+    force_https = true
+
+  [[services.ports]]
+    port = 443
+    handlers = ["tls", "http"]
+
+  [[services.http_checks]]
+    path = "/"
+    interval = "30s"
+    timeout = "10s"
+    grace_period = "20s"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 512

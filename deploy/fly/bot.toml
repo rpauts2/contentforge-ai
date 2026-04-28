@@ -1,0 +1,27 @@
+# Fly.io deployment for the Telegram bot (no public ports; long-polling).
+#
+# Create once:
+#   fly apps create contentforge-bot
+#   fly secrets set -a contentforge-bot \
+#       TELEGRAM_BOT_TOKEN=... \
+#       BACKEND_URL=https://contentforge-backend.fly.dev \
+#       ADMIN_API_TOKEN=...
+#
+# Deploy:
+#   fly deploy -c deploy/fly/bot.toml --dockerfile bot/Dockerfile --context bot
+
+app = "contentforge-bot"
+primary_region = "fra"
+
+[build]
+  dockerfile = "bot/Dockerfile"
+
+# No [[services]] — the bot only runs outbound polls to Telegram.
+
+[processes]
+  app = "python -m bot.main"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 256
