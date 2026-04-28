@@ -143,6 +143,28 @@ class Settings(BaseSettings):
     # How often (hours) the same niche can be re-generated for. Prevents flooding.
     auto_generate_min_gap_hours: int = 18
 
+    # -------------- AI-content detection pre-check --------------
+    # Before publishing to platforms that actively ban AI content (Advego,
+    # Etxt, TextBroker, iWriter etc.), call an external detector to make
+    # sure the generated text still reads as human. If the score exceeds
+    # ai_detection_max_score, the publish is blocked and the article is
+    # marked for regeneration.
+    #
+    # Provider: "originality" (paid, accurate) or "gptzero" (has free tier).
+    # Leave empty to disable the check entirely (default).
+    ai_detection_provider: str = ""
+    originality_api_key: str = ""
+    gptzero_api_key: str = ""
+
+    # CSV list of platform IDs to gate. Example:
+    #   AI_DETECTION_PLATFORMS="advego_store,textbroker,iwriter"
+    ai_detection_platforms: str = ""
+
+    # Threshold (0..1). A text with ai_score >= this value is blocked.
+    # 0.3 is a reasonable default for strict RU text exchanges; raise to
+    # 0.5 if you're hitting too many false positives on your own style.
+    ai_detection_max_score: float = 0.3
+
     # -------------- Browser-automation publishers (Playwright) --------------
     # Sessions persist here so login happens once and publish flows don't
     # need to re-authenticate. Each platform gets its own <platform>.json.
