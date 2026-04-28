@@ -1,0 +1,61 @@
+# Fly.io deployment for the FastAPI backend.
+#
+# Create once:
+#   fly apps create contentforge-backend
+#   fly postgres create --name contentforge-db --region fra
+#   fly postgres attach contentforge-db --app contentforge-backend
+#   fly secrets set -a contentforge-backend \
+#       GEMINI_API_KEY=... OPENROUTER_API_KEY=... \
+#       STRIPE_SECRET_KEY=... ADMIN_API_TOKEN=... \
+#       TELEGRAM_BOT_TOKEN=...
+#
+# Deploy:
+#   fly deploy -c deploy/fly/backend.toml --dockerfile backend/Dockerfile --context backend
+
+app = "contentforge-backend"
+primary_region = "fra"
+
+[build]
+  dockerfile = "backend/Dockerfile"
+
+[env]
+  PORT = "8000"
+  STORAGE_BACKEND = "s3"
+  AUTO_GENERATE_ENABLED = "false"
+
+[[services]]
+  internal_port = 8000
+  protocol = "tcp"
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[services.ports]]
+    port = 80
+    handlers = ["http"]
+    force_https = true
+
+  [[services.ports]]
+    port = 443
+    handlers = ["tls", "http"]
+
+  [services.concurrency]
+    type = "requests"
+    hard_limit = 100
+    soft_limit = 75
+
+  [[services.http_checks]]
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+
+# Scheduler runs in-process with the FastAPI app via lifespan hooks
+# (app.scheduler.start_scheduler). No separate process needed.
+[processes]
+  app = "sh -c 'alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*'"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 512

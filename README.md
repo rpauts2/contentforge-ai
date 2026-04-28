@@ -100,6 +100,16 @@ npm run dev
 
 Режим переключается в `.env` через `AI_MODE=free|paid|auto`.
 
+## Деплой в прод
+
+См. [`deploy/README.md`](deploy/README.md) — три поддерживаемых варианта:
+
+- **Hetzner VPS + Docker Compose** (€4.50/мес, нужен домен): `curl -fsSL https://raw.githubusercontent.com/rpauts2/contentforge-ai/main/deploy/hetzner-setup.sh | bash`
+- **Fly.io** (free-tier достаточно для MVP): `fly deploy -c deploy/fly/backend.toml --dockerfile backend/Dockerfile --context backend`
+- **Railway** (1-click из дашборда Railway, ~$15/мес)
+
+Шаблон prod-окружения — [`.env.prod.example`](.env.prod.example).
+
 ## Лицензия
 
 MIT — см. [LICENSE](LICENSE).
