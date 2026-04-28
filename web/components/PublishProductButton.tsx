@@ -1,26 +1,39 @@
 "use client";
 
 import { useState } from "react";
-import { API_URL } from "@/lib/api";
+import { API_URL, type PublishersMap } from "@/lib/api";
 import { authHeaders } from "@/lib/auth";
 
-type Platform = "dry_run" | "etsy" | "wordpress";
+type Platform = "dry_run" | "etsy" | "wordpress" | "gumroad" | "payhip" | "digiseller";
+
+const PRODUCT_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap | null }[] = [
+  { id: "dry_run", label: "dry_run", key: null },
+  { id: "gumroad", label: "Gumroad", key: "gumroad" },
+  { id: "payhip", label: "Payhip", key: "payhip" },
+  { id: "digiseller", label: "Digiseller (RU)", key: "digiseller" },
+  { id: "etsy", label: "Etsy", key: "etsy" },
+  { id: "wordpress", label: "WordPress", key: "wordpress" },
+];
 
 interface Props {
   productId: number;
-  etsyConfigured: boolean;
-  wordpressConfigured: boolean;
+  publishers?: PublishersMap;
 }
 
-export default function PublishProductButton({
-  productId,
-  etsyConfigured,
-  wordpressConfigured,
-}: Props) {
-  const [platform, setPlatform] = useState<Platform>(
-    etsyConfigured ? "etsy" : wordpressConfigured ? "wordpress" : "dry_run",
-  );
-  const [price, setPrice] = useState("5");
+export default function PublishProductButton({ productId, publishers }: Props) {
+  const defaultPlatform: Platform = publishers?.gumroad
+    ? "gumroad"
+    : publishers?.payhip
+    ? "payhip"
+    : publishers?.digiseller
+    ? "digiseller"
+    : publishers?.etsy
+    ? "etsy"
+    : publishers?.wordpress
+    ? "wordpress"
+    : "dry_run";
+  const [platform, setPlatform] = useState<Platform>(defaultPlatform);
+  const [price, setPrice] = useState("9.90");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -31,7 +44,7 @@ export default function PublishProductButton({
       const res = await fetch(`${API_URL}/products/${productId}/publish`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ platform, price_usd: parseFloat(price) || 5 }),
+        body: JSON.stringify({ platform, price_usd: parseFloat(price) || 9.9 }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -39,14 +52,8 @@ export default function PublishProductButton({
         return;
       }
       if (data.success) {
-        const where = data.needs_manual_review
-          ? "черновик (ручной апрув)"
-          : "опубликовано";
-        setMsg(
-          data.url
-            ? `${where}: ${data.url}`
-            : `${where} (${data.platform})`,
-        );
+        const where = data.needs_manual_review ? "черновик (ручной апрув)" : "опубликовано";
+        setMsg(data.url ? `${where}: ${data.url}` : `${where} (${data.platform})`);
       } else {
         setMsg(`Не удалось: ${data.error || "unknown"}`);
       }
@@ -71,13 +78,15 @@ export default function PublishProductButton({
           padding: "4px 8px",
         }}
       >
-        <option value="dry_run">dry_run</option>
-        <option value="etsy" disabled={!etsyConfigured}>
-          etsy{etsyConfigured ? "" : " (не настроен)"}
-        </option>
-        <option value="wordpress" disabled={!wordpressConfigured}>
-          wordpress{wordpressConfigured ? "" : " (не настроен)"}
-        </option>
+        {PRODUCT_PLATFORMS.map((p) => {
+          const configured = p.key === null || (publishers?.[p.key] ?? false);
+          return (
+            <option key={p.id} value={p.id} disabled={!configured && p.id !== "dry_run"}>
+              {p.label}
+              {p.key !== null && !configured ? " (не настроен)" : ""}
+            </option>
+          );
+        })}
       </select>
       <input
         type="number"

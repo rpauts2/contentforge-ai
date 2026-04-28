@@ -1,23 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { API_URL } from "@/lib/api";
+import { API_URL, type PublishersMap } from "@/lib/api";
 import { authHeaders } from "@/lib/auth";
 
-type Platform = "dry_run" | "wordpress";
+type Platform = "dry_run" | "wordpress" | "devto";
+
+const ARTICLE_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap | null }[] = [
+  { id: "dry_run", label: "dry_run", key: null },
+  { id: "wordpress", label: "WordPress", key: "wordpress" },
+  { id: "devto", label: "Dev.to", key: "devto" },
+];
 
 interface Props {
   articleId: number;
-  wordpressConfigured: boolean;
+  publishers?: PublishersMap;
 }
 
-export default function PublishArticleButton({
-  articleId,
-  wordpressConfigured,
-}: Props) {
-  const [platform, setPlatform] = useState<Platform>(
-    wordpressConfigured ? "wordpress" : "dry_run",
-  );
+export default function PublishArticleButton({ articleId, publishers }: Props) {
+  const defaultPlatform: Platform = publishers?.wordpress
+    ? "wordpress"
+    : publishers?.devto
+    ? "devto"
+    : "dry_run";
+  const [platform, setPlatform] = useState<Platform>(defaultPlatform);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -39,11 +45,7 @@ export default function PublishArticleButton({
         const where = data.needs_manual_review
           ? "как черновик (требуется ручной апрув)"
           : "опубликовано";
-        setMsg(
-          data.url
-            ? `${where}: ${data.url}`
-            : `${where} (${data.platform})`,
-        );
+        setMsg(data.url ? `${where}: ${data.url}` : `${where} (${data.platform})`);
       } else {
         setMsg(`Не удалось: ${data.error || "unknown"}`);
       }
@@ -68,10 +70,15 @@ export default function PublishArticleButton({
           padding: "4px 8px",
         }}
       >
-        <option value="dry_run">dry_run</option>
-        <option value="wordpress" disabled={!wordpressConfigured}>
-          wordpress{wordpressConfigured ? "" : " (не настроен)"}
-        </option>
+        {ARTICLE_PLATFORMS.map((p) => {
+          const configured = p.key === null || (publishers?.[p.key] ?? false);
+          return (
+            <option key={p.id} value={p.id} disabled={!configured && p.id !== "dry_run"}>
+              {p.label}
+              {p.key !== null && !configured ? " (не настроен)" : ""}
+            </option>
+          );
+        })}
       </select>
       <button
         type="button"

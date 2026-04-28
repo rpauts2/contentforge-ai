@@ -18,8 +18,7 @@ export default async function ProductsPage() {
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
-  const etsyOk = info?.publishers?.etsy ?? false;
-  const wpOk = info?.publishers?.wordpress ?? false;
+  const publishers = info?.publishers;
 
   return (
     <div>
@@ -78,11 +77,7 @@ export default async function ProductsPage() {
                   )}
                 </td>
                 <td>
-                  <PublishProductButton
-                    productId={p.id}
-                    etsyConfigured={etsyOk}
-                    wordpressConfigured={wpOk}
-                  />
+                  <PublishProductButton productId={p.id} publishers={publishers} />
                 </td>
                 <td>{new Date(p.created_at).toLocaleString()}</td>
               </tr>

@@ -59,6 +59,23 @@ class Settings(BaseSettings):
     wordpress_username: str = ""
     wordpress_app_password: str = ""
 
+    # Gumroad v2 API. Access token from https://gumroad.com/settings/advanced
+    # Works from Russia (payouts via Payoneer/Wise). 10% fee on sales.
+    gumroad_access_token: str = ""
+
+    # Payhip v2 API. API key from https://payhip.com/dashboard/api
+    # 5% fee. Accepts Russian sellers.
+    payhip_api_key: str = ""
+
+    # Digiseller XML API for Russian/CIS market.
+    # https://my.digiseller.com/inside/api_keys.asp
+    digiseller_api_key: str = ""
+    digiseller_seller_id: str = ""
+
+    # Dev.to cross-posting for articles (tech/business niche).
+    # https://dev.to/settings/extensions
+    devto_api_key: str = ""
+
     # Storage
     s3_endpoint: str = ""
     s3_bucket: str = ""

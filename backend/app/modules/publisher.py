@@ -236,6 +236,263 @@ class EtsyPublisher(Publisher):
             return PublishResult(success=False, platform=self.platform, error=str(exc))
 
 
+class GumroadPublisher(Publisher):
+    """Gumroad v2 API. Creates a product in **disabled** state (not live until
+    the seller flips it). Works from Russia via Payoneer/Wise payouts.
+
+    Requires GUMROAD_ACCESS_TOKEN from https://gumroad.com/settings/advanced.
+    """
+
+    platform = "gumroad"
+    _base = "https://api.gumroad.com/v2"
+
+    def __init__(self, *, access_token: str) -> None:
+        self._token = access_token
+
+    def _post(self, path: str, data: dict) -> dict:
+        payload = {**data, "access_token": self._token}
+        with httpx.Client(timeout=_HTTP_TIMEOUT) as client:
+            resp = client.post(f"{self._base}/{path.lstrip('/')}", data=payload)
+            resp.raise_for_status()
+            out: Any = resp.json()
+            if not isinstance(out, dict):
+                raise ValueError(f"unexpected response type: {type(out)}")
+            return out
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        return PublishResult(
+            success=False,
+            platform=self.platform,
+            error="gumroad does not support articles; use publish_product",
+        )
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        try:
+            price_cents = int(float(meta.get("price", 0)) * 100) or 990
+            data = self._post(
+                "products",
+                {
+                    "name": title[:255],
+                    "price": price_cents,
+                    "description": description[:10000],
+                },
+            )
+            product = data.get("product", {})
+            if not isinstance(product, dict):
+                product = {}
+            product_id = str(product.get("id", ""))
+            return PublishResult(
+                success=True,
+                platform=self.platform,
+                external_id=product_id,
+                url=str(product.get("short_url", "")),
+                needs_manual_review=True,
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("gumroad publish_product failed: {}", exc)
+            return PublishResult(success=False, platform=self.platform, error=str(exc))
+
+
+class PayhipPublisher(Publisher):
+    """Payhip v2 API. Creates a draft product. 5% platform fee.
+
+    Requires PAYHIP_API_KEY from https://payhip.com/dashboard/api.
+    """
+
+    platform = "payhip"
+    _base = "https://payhip.com/api/v2"
+
+    def __init__(self, *, api_key: str) -> None:
+        self._api_key = api_key
+
+    def _post(self, path: str, payload: dict) -> dict:
+        with httpx.Client(timeout=_HTTP_TIMEOUT) as client:
+            resp = client.post(
+                f"{self._base}/{path.lstrip('/')}",
+                json=payload,
+                headers={"Payhip-Api-Key": self._api_key},
+            )
+            resp.raise_for_status()
+            out: Any = resp.json()
+            if not isinstance(out, dict):
+                raise ValueError(f"unexpected response type: {type(out)}")
+            return out
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        return PublishResult(
+            success=False,
+            platform=self.platform,
+            error="payhip does not support articles; use publish_product",
+        )
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        try:
+            data = self._post(
+                "product",
+                {
+                    "name": title[:255],
+                    "description": description[:5000],
+                    "price": float(meta.get("price", 9.90)),
+                    "is_enabled": False,
+                },
+            )
+            product_id = str(data.get("id", "")) or str(data.get("product_id", ""))
+            return PublishResult(
+                success=True,
+                platform=self.platform,
+                external_id=product_id,
+                url=str(data.get("link", "")),
+                needs_manual_review=True,
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("payhip publish_product failed: {}", exc)
+            return PublishResult(success=False, platform=self.platform, error=str(exc))
+
+
+class DigisellerPublisher(Publisher):
+    """Digiseller — основная площадка для RU/СНГ-цифровых продуктов.
+
+    API key + seller ID from https://my.digiseller.com/inside/api_keys.asp.
+    Создаёт товар в статусе "на модерации" (owner_submits=0).
+    """
+
+    platform = "digiseller"
+    _base = "https://api.digiseller.ru/api"
+
+    def __init__(self, *, api_key: str, seller_id: str) -> None:
+        self._api_key = api_key
+        self._seller_id = seller_id
+        self._token: str = ""
+
+    def _auth(self) -> str:
+        if self._token:
+            return self._token
+        with httpx.Client(timeout=_HTTP_TIMEOUT) as client:
+            resp = client.post(
+                f"{self._base}/apilogin",
+                json={"seller_id": self._seller_id, "timestamp": 0, "sign": self._api_key},
+            )
+            resp.raise_for_status()
+            data: Any = resp.json()
+            if isinstance(data, dict):
+                self._token = str(data.get("token", ""))
+        return self._token
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        return PublishResult(
+            success=False,
+            platform=self.platform,
+            error="digiseller does not support articles; use publish_product",
+        )
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        try:
+            token = self._auth()
+            if not token:
+                raise ValueError("digiseller login failed (empty token)")
+            payload = {
+                "product": {
+                    "content_type": "text",
+                    "name": [{"locale": "ru-RU", "value": title[:200]}],
+                    "price": {"price": float(meta.get("price", 499)), "currency": "RUB"},
+                    "prior_page": 0,
+                    "description": [{"locale": "ru-RU", "value": description[:10000]}],
+                }
+            }
+            with httpx.Client(timeout=_HTTP_TIMEOUT) as client:
+                resp = client.post(
+                    f"{self._base}/product/create?token={token}",
+                    json=payload,
+                )
+                resp.raise_for_status()
+                data: Any = resp.json()
+            product_id = ""
+            if isinstance(data, dict):
+                content = data.get("content", {})
+                if isinstance(content, dict):
+                    product_id = str(content.get("product_id", ""))
+            return PublishResult(
+                success=True,
+                platform=self.platform,
+                external_id=product_id,
+                url=f"https://www.digiseller.market/asp2/pay_wm.asp?id_d={product_id}" if product_id else "",
+                needs_manual_review=True,
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("digiseller publish_product failed: {}", exc)
+            return PublishResult(success=False, platform=self.platform, error=str(exc))
+
+
+class DevtoPublisher(Publisher):
+    """Dev.to article cross-posting. Creates unpublished draft.
+
+    Requires DEVTO_API_KEY from https://dev.to/settings/extensions.
+    """
+
+    platform = "devto"
+    _base = "https://dev.to/api"
+
+    def __init__(self, *, api_key: str) -> None:
+        self._api_key = api_key
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        try:
+            tags = meta.get("keywords", [])
+            if isinstance(tags, str):
+                tags = [t.strip() for t in tags.split(",") if t.strip()]
+            if isinstance(tags, list):
+                tags = [str(t).lower().replace(" ", "") for t in tags[:4]]
+            else:
+                tags = []
+            payload = {
+                "article": {
+                    "title": title[:128],
+                    "body_markdown": content,
+                    "published": False,
+                    "tags": tags,
+                    "description": str(meta.get("meta_description", ""))[:180],
+                }
+            }
+            with httpx.Client(timeout=_HTTP_TIMEOUT) as client:
+                resp = client.post(
+                    f"{self._base}/articles",
+                    json=payload,
+                    headers={"api-key": self._api_key, "Content-Type": "application/json"},
+                )
+                resp.raise_for_status()
+                data: Any = resp.json()
+            article_id = ""
+            url = ""
+            if isinstance(data, dict):
+                article_id = str(data.get("id", ""))
+                url = str(data.get("url", ""))
+            return PublishResult(
+                success=True,
+                platform=self.platform,
+                external_id=article_id,
+                url=url,
+                needs_manual_review=True,
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("devto publish_article failed: {}", exc)
+            return PublishResult(success=False, platform=self.platform, error=str(exc))
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        return PublishResult(
+            success=False,
+            platform=self.platform,
+            error="dev.to does not support products; use publish_article",
+        )
+
+
 def get_publisher(platform: str) -> Publisher:
     """Factory. Возвращает реальный publisher если есть креденшлы, иначе DryRun."""
     p = (platform or "").lower().strip()
@@ -257,6 +514,29 @@ def get_publisher(platform: str) -> Publisher:
             )
         logger.info("etsy creds missing → dry_run")
         return DryRunPublisher()
+    if p == "gumroad":
+        if settings.gumroad_access_token:
+            return GumroadPublisher(access_token=settings.gumroad_access_token)
+        logger.info("gumroad creds missing → dry_run")
+        return DryRunPublisher()
+    if p == "payhip":
+        if settings.payhip_api_key:
+            return PayhipPublisher(api_key=settings.payhip_api_key)
+        logger.info("payhip creds missing → dry_run")
+        return DryRunPublisher()
+    if p == "digiseller":
+        if settings.digiseller_api_key and settings.digiseller_seller_id:
+            return DigisellerPublisher(
+                api_key=settings.digiseller_api_key,
+                seller_id=settings.digiseller_seller_id,
+            )
+        logger.info("digiseller creds missing → dry_run")
+        return DryRunPublisher()
+    if p == "devto":
+        if settings.devto_api_key:
+            return DevtoPublisher(api_key=settings.devto_api_key)
+        logger.info("devto creds missing → dry_run")
+        return DryRunPublisher()
     return DryRunPublisher()
 
 
@@ -271,4 +551,8 @@ def available_publishers() -> dict[str, bool]:
         "etsy": bool(
             settings.etsy_api_key and settings.etsy_access_token and settings.etsy_shop_id
         ),
+        "gumroad": bool(settings.gumroad_access_token),
+        "payhip": bool(settings.payhip_api_key),
+        "digiseller": bool(settings.digiseller_api_key and settings.digiseller_seller_id),
+        "devto": bool(settings.devto_api_key),
     }
