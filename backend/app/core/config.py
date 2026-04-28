@@ -91,6 +91,25 @@ class Settings(BaseSettings):
     # Chat ID starts with -100... (get via @getidsbot).
     telegram_channel_id: str = ""
 
+    # Telegra.ph — anonymous publishing, no registration.
+    # Token auto-created once on first use and cached in DB? For now,
+    # we accept a pre-created token: https://telegra.ph/api#createAccount
+    telegraph_access_token: str = ""
+    telegraph_author_name: str = "ContentForge"
+
+    # VK (ВКонтакте) wall posting. Access token with wall+groups scopes
+    # from https://vkhost.github.io/ or official OAuth flow.
+    # OWNER_ID: negative for group (e.g. -12345), positive for user page.
+    vk_access_token: str = ""
+    vk_owner_id: str = ""
+    vk_api_version: str = "5.199"
+
+    # Notion — publish articles as database pages (staging / knowledge base).
+    # Integration token: https://www.notion.so/my-integrations
+    # Database ID: 32-char hex from the DB URL, after /, before ?v=...
+    notion_api_key: str = ""
+    notion_database_id: str = ""
+
     # Medium: public posting API deprecated in 2024; cross-posting via RSS
     # import only. Left out intentionally.
 

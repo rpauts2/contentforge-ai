@@ -10,7 +10,10 @@ type Platform =
   | "devto"
   | "hashnode"
   | "ghost"
-  | "telegram_channel";
+  | "telegram_channel"
+  | "telegraph"
+  | "vk"
+  | "notion";
 
 const ARTICLE_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap | null }[] = [
   { id: "dry_run", label: "dry_run", key: null },
@@ -19,6 +22,9 @@ const ARTICLE_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap
   { id: "devto", label: "Dev.to", key: "devto" },
   { id: "hashnode", label: "Hashnode", key: "hashnode" },
   { id: "telegram_channel", label: "Telegram channel", key: "telegram_channel" },
+  { id: "telegraph", label: "Telegra.ph", key: "telegraph" },
+  { id: "vk", label: "VK (ВКонтакте)", key: "vk" },
+  { id: "notion", label: "Notion", key: "notion" },
 ];
 
 interface Props {

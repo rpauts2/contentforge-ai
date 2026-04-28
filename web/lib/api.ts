@@ -130,6 +130,9 @@ export interface PublishersMap {
   hashnode: boolean;
   ghost: boolean;
   telegram_channel: boolean;
+  telegraph: boolean;
+  vk: boolean;
+  notion: boolean;
 }
 
 export interface BillingInfo {

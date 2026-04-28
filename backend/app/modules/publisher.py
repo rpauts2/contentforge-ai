@@ -737,6 +737,222 @@ class TelegramChannelPublisher(Publisher):
         )
 
 
+class TelegraphPublisher(Publisher):
+    """Telegra.ph — anonymous publishing. Zero friction: createPage returns a
+    live URL immediately. Great for SEO backlinks. No draft concept, no
+    review — content is published the moment it's created.
+
+    Content is converted from markdown-ish text to Telegra.ph's simplified
+    Node format (paragraphs separated by blank lines become <p> nodes; lines
+    starting with # become headings).
+    """
+
+    platform = "telegraph"
+    _endpoint = "https://api.telegra.ph/createPage"
+
+    def __init__(self, *, access_token: str, author_name: str = "ContentForge") -> None:
+        self._token = access_token
+        self._author_name = author_name
+
+    @staticmethod
+    def _to_nodes(content: str) -> list[Any]:
+        nodes: list[Any] = []
+        for block in content.split("\n\n"):
+            stripped = block.strip()
+            if not stripped:
+                continue
+            if stripped.startswith("## "):
+                nodes.append({"tag": "h3", "children": [stripped[3:]]})
+            elif stripped.startswith("# "):
+                nodes.append({"tag": "h3", "children": [stripped[2:]]})
+            else:
+                nodes.append({"tag": "p", "children": [stripped]})
+        return nodes or [{"tag": "p", "children": [content[:500] or "—"]}]
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        try:
+            payload = {
+                "access_token": self._token,
+                "title": title[:256] or "Untitled",
+                "author_name": self._author_name,
+                "content": _json.dumps(self._to_nodes(content)),
+                "return_content": False,
+            }
+            with httpx.Client(timeout=_HTTP_TIMEOUT) as client:
+                resp = client.post(self._endpoint, data=payload)
+                resp.raise_for_status()
+                data: Any = resp.json()
+            if not (isinstance(data, dict) and data.get("ok")):
+                err = (
+                    data.get("error", "telegraph error") if isinstance(data, dict) else "bad response"
+                )
+                return PublishResult(success=False, platform=self.platform, error=str(err))
+            result = data.get("result", {}) or {}
+            path = str(result.get("path", ""))
+            return PublishResult(
+                success=True,
+                platform=self.platform,
+                external_id=path,
+                url=f"https://telegra.ph/{path}" if path else "",
+                needs_manual_review=False,
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("telegraph publish_article failed: {}", exc)
+            return PublishResult(success=False, platform=self.platform, error=str(exc))
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        return self.publish_article(title=title, content=description, meta=meta)
+
+
+class VKPublisher(Publisher):
+    """VK (ВКонтакте) wall.post. Posts article teaser + link to a user wall
+    or group. Owner ID is negative for groups (-12345) and positive for
+    user pages. Works with any access token that has `wall` + `groups` scopes.
+    """
+
+    platform = "vk"
+    _endpoint = "https://api.vk.com/method/wall.post"
+
+    def __init__(self, *, access_token: str, owner_id: str, api_version: str = "5.199") -> None:
+        self._token = access_token
+        self._owner_id = owner_id
+        self._api_version = api_version
+
+    def _post(self, text: str) -> dict:
+        params = {
+            "owner_id": self._owner_id,
+            "from_group": "1" if self._owner_id.startswith("-") else "0",
+            "message": text[:16000],
+            "access_token": self._token,
+            "v": self._api_version,
+        }
+        with httpx.Client(timeout=_HTTP_TIMEOUT) as client:
+            resp = client.post(self._endpoint, data=params)
+            resp.raise_for_status()
+            out: Any = resp.json()
+            if not isinstance(out, dict):
+                raise ValueError(f"unexpected response type: {type(out)}")
+            return out
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        try:
+            lead = content.strip().split("\n\n", 1)[0][:900]
+            url_hint = str(meta.get("url", ""))
+            parts = [title[:300], lead]
+            if url_hint:
+                parts.append(url_hint)
+            text = "\n\n".join(p for p in parts if p)
+            data = self._post(text)
+            if "error" in data:
+                err = data["error"]
+                msg = err.get("error_msg", "vk error") if isinstance(err, dict) else str(err)
+                return PublishResult(success=False, platform=self.platform, error=str(msg))
+            response = data.get("response", {}) or {}
+            if not isinstance(response, dict):
+                response = {}
+            post_id = str(response.get("post_id", ""))
+            post_url = (
+                f"https://vk.com/wall{self._owner_id}_{post_id}" if post_id else ""
+            )
+            return PublishResult(
+                success=True,
+                platform=self.platform,
+                external_id=post_id,
+                url=post_url,
+                needs_manual_review=False,
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("vk publish_article failed: {}", exc)
+            return PublishResult(success=False, platform=self.platform, error=str(exc))
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        return self.publish_article(title=title, content=description, meta=meta)
+
+
+class NotionPublisher(Publisher):
+    """Notion — creates a page under the given database with title + body.
+    Useful as a staging / knowledge-base cross-post. Content is split into
+    paragraph blocks; headings are detected for '# ' and '## ' prefixes.
+    """
+
+    platform = "notion"
+    _endpoint = "https://api.notion.com/v1/pages"
+    _version = "2022-06-28"
+
+    def __init__(self, *, api_key: str, database_id: str) -> None:
+        self._token = api_key
+        self._database_id = database_id
+
+    @staticmethod
+    def _to_blocks(content: str) -> list[dict]:
+        blocks: list[dict] = []
+        for block in content.split("\n\n"):
+            stripped = block.strip()
+            if not stripped:
+                continue
+            if stripped.startswith("## "):
+                tag, text = "heading_2", stripped[3:]
+            elif stripped.startswith("# "):
+                tag, text = "heading_1", stripped[2:]
+            else:
+                tag, text = "paragraph", stripped
+            blocks.append(
+                {
+                    "object": "block",
+                    "type": tag,
+                    tag: {"rich_text": [{"type": "text", "text": {"content": text[:1800]}}]},
+                }
+            )
+            if len(blocks) >= 90:  # Notion caps children at 100 per request
+                break
+        return blocks
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        payload = {
+            "parent": {"database_id": self._database_id},
+            "properties": {
+                "Name": {
+                    "title": [{"type": "text", "text": {"content": title[:1800] or "Untitled"}}]
+                }
+            },
+            "children": self._to_blocks(content),
+        }
+        try:
+            with httpx.Client(timeout=_HTTP_TIMEOUT) as client:
+                resp = client.post(
+                    self._endpoint,
+                    json=payload,
+                    headers={
+                        "Authorization": f"Bearer {self._token}",
+                        "Notion-Version": self._version,
+                        "Content-Type": "application/json",
+                    },
+                )
+                resp.raise_for_status()
+                data: Any = resp.json()
+            page_id = str(data.get("id", "")) if isinstance(data, dict) else ""
+            url = str(data.get("url", "")) if isinstance(data, dict) else ""
+            return PublishResult(
+                success=True,
+                platform=self.platform,
+                external_id=page_id,
+                url=url,
+                needs_manual_review=True,
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("notion publish_article failed: {}", exc)
+            return PublishResult(success=False, platform=self.platform, error=str(exc))
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        return self.publish_article(title=title, content=description, meta=meta)
+
+
 def get_publisher(platform: str) -> Publisher:
     """Factory. Возвращает реальный publisher если есть креденшлы, иначе DryRun."""
     p = (platform or "").lower().strip()
@@ -809,6 +1025,31 @@ def get_publisher(platform: str) -> Publisher:
             )
         logger.info("telegram_channel creds missing → dry_run")
         return DryRunPublisher()
+    if p == "telegraph":
+        if settings.telegraph_access_token:
+            return TelegraphPublisher(
+                access_token=settings.telegraph_access_token,
+                author_name=settings.telegraph_author_name or "ContentForge",
+            )
+        logger.info("telegraph creds missing → dry_run")
+        return DryRunPublisher()
+    if p == "vk":
+        if settings.vk_access_token and settings.vk_owner_id:
+            return VKPublisher(
+                access_token=settings.vk_access_token,
+                owner_id=settings.vk_owner_id,
+                api_version=settings.vk_api_version or "5.199",
+            )
+        logger.info("vk creds missing → dry_run")
+        return DryRunPublisher()
+    if p == "notion":
+        if settings.notion_api_key and settings.notion_database_id:
+            return NotionPublisher(
+                api_key=settings.notion_api_key,
+                database_id=settings.notion_database_id,
+            )
+        logger.info("notion creds missing → dry_run")
+        return DryRunPublisher()
     return DryRunPublisher()
 
 
@@ -832,4 +1073,7 @@ def available_publishers() -> dict[str, bool]:
         "telegram_channel": bool(
             settings.telegram_bot_token and settings.telegram_channel_id
         ),
+        "telegraph": bool(settings.telegraph_access_token),
+        "vk": bool(settings.vk_access_token and settings.vk_owner_id),
+        "notion": bool(settings.notion_api_key and settings.notion_database_id),
     }
