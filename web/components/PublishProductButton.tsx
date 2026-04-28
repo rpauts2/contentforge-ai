@@ -12,7 +12,9 @@ type Platform =
   | "payhip"
   | "digiseller"
   | "telegram_channel"
-  | "vk";
+  | "vk"
+  | "boosty"
+  | "kwork";
 
 const PRODUCT_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap | null }[] = [
   { id: "dry_run", label: "dry_run", key: null },
@@ -23,6 +25,8 @@ const PRODUCT_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap
   { id: "wordpress", label: "WordPress", key: "wordpress" },
   { id: "telegram_channel", label: "Telegram channel", key: "telegram_channel" },
   { id: "vk", label: "VK (ВКонтакте)", key: "vk" },
+  { id: "boosty", label: "Boosty (browser)", key: "boosty" },
+  { id: "kwork", label: "Kwork (browser)", key: "kwork" },
 ];
 
 interface Props {
