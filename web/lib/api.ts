@@ -90,7 +90,29 @@ export const api = {
     ),
   systemInfo: () =>
     getJson<SystemInfo>("/system/info"),
+  analytics: () => getJson<AnalyticsOut>("/analytics"),
 };
+
+export interface AnalyticsOut {
+  totals: {
+    articles: number;
+    products: number;
+    news: number;
+    avg_quality_score: number;
+  };
+  by_niche: {
+    niche_id: number;
+    niche_name: string;
+    articles: number;
+    avg_score: number;
+    products: number;
+    news: number;
+  }[];
+  article_status: { status: string; count: number }[];
+  product_status: { status: string; count: number }[];
+  quality_distribution: { bucket: string; count: number }[];
+  last_30d: { date: string; articles: number; products: number }[];
+}
 
 export interface ProviderInfo {
   name: string;

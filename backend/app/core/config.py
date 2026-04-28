@@ -79,6 +79,15 @@ class Settings(BaseSettings):
     # Free-plan generation cap. None / 0 means unlimited.
     free_plan_generation_quota: int = 30
 
+    # Auto-generation scheduler.
+    # When true, the daily article/product cron jobs actually call the AI engine.
+    # Default false so the scheduler doesn't burn API credits unsupervised.
+    auto_generate_enabled: bool = False
+    # How many fresh articles per niche the cron job creates per run.
+    auto_generate_articles_per_niche: int = 1
+    # How often (hours) the same niche can be re-generated for. Prevents flooding.
+    auto_generate_min_gap_hours: int = 18
+
     # Image generation (covers, infographics)
     huggingface_api_key: str = ""
     # FLUX.1-schnell — быстрая, бесплатная, поддерживается HF Inference router.
