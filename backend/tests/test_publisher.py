@@ -7,9 +7,14 @@ import pytest
 
 from app.core import config
 from app.modules.publisher import (
+    DevtoPublisher,
+    DigisellerPublisher,
     DryRunPublisher,
     EtsyPublisher,
+    GumroadPublisher,
+    PayhipPublisher,
     WordpressPublisher,
+    available_publishers,
     get_publisher,
 )
 
@@ -139,3 +144,101 @@ def test_etsy_publish_article_returns_error() -> None:
     res = pub.publish_article(title="t", content="c", meta={})
     assert res.success is False
     assert "articles" in res.error.lower()
+
+
+def test_gumroad_publish_product_sends_price_in_cents(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured = _mock_httpx(
+        monkeypatch,
+        response_json={"success": True, "product": {"id": "abc", "short_url": "https://gum.co/abc"}},
+    )
+    pub = GumroadPublisher(access_token="tok")
+    res = pub.publish_product(title="Guide", description="d", files=[], meta={"price": 9.9})
+    assert res.success is True
+    assert res.external_id == "abc"
+    assert res.url == "https://gum.co/abc"
+    call = captured[0]
+    assert call["url"].endswith("/v2/products")
+    assert call["data"]["price"] == 990
+    assert call["data"]["access_token"] == "tok"
+
+
+def test_gumroad_rejects_articles() -> None:
+    res = GumroadPublisher(access_token="t").publish_article(title="t", content="c", meta={})
+    assert res.success is False
+
+
+def test_payhip_publish_product_sends_draft(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured = _mock_httpx(monkeypatch, response_json={"id": "p123", "link": "https://payhip.com/b/p123"})
+    pub = PayhipPublisher(api_key="k")
+    res = pub.publish_product(title="Guide", description="d", files=[], meta={"price": 19.9})
+    assert res.success is True
+    assert res.external_id == "p123"
+    call = captured[0]
+    assert call["url"].endswith("/v2/product")
+    assert call["json"]["is_enabled"] is False
+    assert call["headers"]["Payhip-Api-Key"] == "k"
+
+
+def test_digiseller_auth_and_create(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured = _mock_httpx(
+        monkeypatch,
+        response_json={"token": "xyz", "content": {"product_id": 77}},
+    )
+    pub = DigisellerPublisher(api_key="secret", seller_id="999")
+    res = pub.publish_product(title="Гайд", description="описание", files=[], meta={"price": 499})
+    assert res.success is True
+    assert res.external_id == "77"
+    assert "digiseller.market" in res.url
+    assert len(captured) == 2
+    assert "/apilogin" in captured[0]["url"]
+    assert "/product/create" in captured[1]["url"]
+
+
+def test_devto_publish_article_creates_unpublished(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured = _mock_httpx(
+        monkeypatch,
+        response_json={"id": 555, "url": "https://dev.to/bob/guide-555"},
+    )
+    pub = DevtoPublisher(api_key="k")
+    res = pub.publish_article(
+        title="Guide",
+        content="# hi",
+        meta={"keywords": ["Crypto", "bitcoin investing"], "meta_description": "hello"},
+    )
+    assert res.success is True
+    assert res.external_id == "555"
+    call = captured[0]
+    assert call["url"].endswith("/articles")
+    assert call["json"]["article"]["published"] is False
+    assert call["json"]["article"]["tags"] == ["crypto", "bitcoininvesting"]
+    assert call["headers"]["api-key"] == "k"
+
+
+def test_devto_rejects_products() -> None:
+    res = DevtoPublisher(api_key="t").publish_product(title="t", description="d", files=[], meta={})
+    assert res.success is False
+
+
+def test_available_publishers_reflects_new_platforms(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config.settings, "gumroad_access_token", "g")
+    monkeypatch.setattr(config.settings, "payhip_api_key", "p")
+    monkeypatch.setattr(config.settings, "digiseller_api_key", "d")
+    monkeypatch.setattr(config.settings, "digiseller_seller_id", "1")
+    monkeypatch.setattr(config.settings, "devto_api_key", "dv")
+    out = available_publishers()
+    assert out["gumroad"] is True
+    assert out["payhip"] is True
+    assert out["digiseller"] is True
+    assert out["devto"] is True
+
+
+def test_factory_new_publishers_when_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config.settings, "gumroad_access_token", "g")
+    monkeypatch.setattr(config.settings, "payhip_api_key", "p")
+    monkeypatch.setattr(config.settings, "digiseller_api_key", "d")
+    monkeypatch.setattr(config.settings, "digiseller_seller_id", "1")
+    monkeypatch.setattr(config.settings, "devto_api_key", "dv")
+    assert get_publisher("gumroad").platform == "gumroad"
+    assert get_publisher("payhip").platform == "payhip"
+    assert get_publisher("digiseller").platform == "digiseller"
+    assert get_publisher("devto").platform == "devto"

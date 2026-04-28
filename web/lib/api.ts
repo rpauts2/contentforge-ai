@@ -123,6 +123,10 @@ export interface ProviderInfo {
 export interface PublishersMap {
   wordpress: boolean;
   etsy: boolean;
+  gumroad: boolean;
+  payhip: boolean;
+  digiseller: boolean;
+  devto: boolean;
 }
 
 export interface BillingInfo {

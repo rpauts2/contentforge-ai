@@ -18,7 +18,7 @@ export default async function ArticlesPage() {
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
-  const wpOk = info?.publishers?.wordpress ?? false;
+  const publishers = info?.publishers;
 
   return (
     <div>
@@ -72,10 +72,7 @@ export default async function ArticlesPage() {
                   {a.provider} / {a.model}
                 </td>
                 <td>
-                  <PublishArticleButton
-                    articleId={a.id}
-                    wordpressConfigured={wpOk}
-                  />
+                  <PublishArticleButton articleId={a.id} publishers={publishers} />
                 </td>
                 <td>{new Date(a.created_at).toLocaleString()}</td>
               </tr>
