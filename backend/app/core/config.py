@@ -76,6 +76,24 @@ class Settings(BaseSettings):
     # https://dev.to/settings/extensions
     devto_api_key: str = ""
 
+    # Hashnode cross-posting for technical articles.
+    # Personal access token from https://hashnode.com/settings/developer
+    # Publication ID from Dashboard → publication settings URL.
+    hashnode_api_key: str = ""
+    hashnode_publication_id: str = ""
+
+    # Ghost blog (self-hosted) — alternative to WordPress, API-first CMS.
+    # Content API key from Admin → Integrations → «Add custom integration».
+    ghost_url: str = ""
+    ghost_admin_api_key: str = ""
+
+    # Telegram channel auto-posting. Bot must be admin of the channel.
+    # Chat ID starts with -100... (get via @getidsbot).
+    telegram_channel_id: str = ""
+
+    # Medium: public posting API deprecated in 2024; cross-posting via RSS
+    # import only. Left out intentionally.
+
     # Storage
     s3_endpoint: str = ""
     s3_bucket: str = ""
