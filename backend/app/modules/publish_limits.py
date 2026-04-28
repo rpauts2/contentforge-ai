@@ -38,6 +38,11 @@ _RISKY_DEFAULTS: dict[str, int] = {
     "etsy": 3,
     "telegram_channel": 20,
     "notion": 50,
+    # Browser-automation publishers — extra conservative (every extra post
+    # raises ban risk because there's no official API contract).
+    "boosty": 3,
+    "kwork": 2,
+    "advego_store": 1,
 }
 
 

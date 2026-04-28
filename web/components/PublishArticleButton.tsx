@@ -13,7 +13,9 @@ type Platform =
   | "telegram_channel"
   | "telegraph"
   | "vk"
-  | "notion";
+  | "notion"
+  | "boosty"
+  | "advego_store";
 
 const ARTICLE_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap | null }[] = [
   { id: "dry_run", label: "dry_run", key: null },
@@ -25,6 +27,8 @@ const ARTICLE_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap
   { id: "telegraph", label: "Telegra.ph", key: "telegraph" },
   { id: "vk", label: "VK (ВКонтакте)", key: "vk" },
   { id: "notion", label: "Notion", key: "notion" },
+  { id: "boosty", label: "Boosty (browser)", key: "boosty" },
+  { id: "advego_store", label: "Advego магазин (browser)", key: "advego_store" },
 ];
 
 interface Props {

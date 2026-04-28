@@ -143,6 +143,20 @@ class Settings(BaseSettings):
     # How often (hours) the same niche can be re-generated for. Prevents flooding.
     auto_generate_min_gap_hours: int = 18
 
+    # -------------- Browser-automation publishers (Playwright) --------------
+    # Sessions persist here so login happens once and publish flows don't
+    # need to re-authenticate. Each platform gets its own <platform>.json.
+    browser_state_dir: str = "/home/ubuntu/.browser_data_dir/publishers"
+    browser_headless: bool = True
+    browser_persist_state: bool = True
+    browser_timeout_ms: int = 30000
+
+    # Boosty (https://boosty.to/<blog_name>): the blog name part of the URL.
+    boosty_blog_name: str = ""
+
+    # Kwork/Advego price localization — convert USD to RUB at this rate.
+    usd_to_rub_rate: float = 100.0
+
     # Per-platform daily publish caps (anti-ban safety net). Format:
     # PUBLISH_DAILY_CAPS='{"vk": 3, "telegraph": 10, "devto": 2}'. Platforms
     # missing from this dict fall back to conservative defaults in

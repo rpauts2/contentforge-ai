@@ -956,6 +956,17 @@ class NotionPublisher(Publisher):
 def get_publisher(platform: str) -> Publisher:
     """Factory. Возвращает реальный publisher если есть креденшлы, иначе DryRun."""
     p = (platform or "").lower().strip()
+    # Browser-automation publishers (Boosty / Kwork / Advego store) live in
+    # a separate module so Playwright stays an *optional* dependency. If the
+    # platform is one of those, we delegate there; otherwise fall through.
+    try:
+        from app.modules.browser_publishers import get_browser_publisher
+
+        browser_pub = get_browser_publisher(p)
+        if browser_pub is not None:
+            return browser_pub
+    except ImportError:
+        logger.debug("browser_publishers import failed — skipping browser factory")
     if p == "wordpress":
         if settings.wordpress_url and settings.wordpress_username and settings.wordpress_app_password:
             return WordpressPublisher(
@@ -1076,4 +1087,14 @@ def available_publishers() -> dict[str, bool]:
         "telegraph": bool(settings.telegraph_access_token),
         "vk": bool(settings.vk_access_token and settings.vk_owner_id),
         "notion": bool(settings.notion_api_key and settings.notion_database_id),
+        **_browser_availability(),
     }
+
+
+def _browser_availability() -> dict[str, bool]:
+    try:
+        from app.modules.browser_publishers import available_browser_publishers
+
+        return available_browser_publishers()
+    except ImportError:
+        return {"boosty": False, "kwork": False, "advego_store": False}

@@ -31,6 +31,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+browser = [
+    # Playwright is an optional dep — browser-based publishers (Boosty, Kwork,
+    # Advego article store, Creative Market) require it, but the main backend
+    # runs fine without it. Install with: pip install -e '.[browser]' +
+    # playwright install chromium
+    "playwright>=1.47.0",
+]
 dev = [
     "ruff>=0.6.0",
     "mypy>=1.11.0",

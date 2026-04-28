@@ -133,6 +133,9 @@ export interface PublishersMap {
   telegraph: boolean;
   vk: boolean;
   notion: boolean;
+  boosty: boolean;
+  kwork: boolean;
+  advego_store: boolean;
 }
 
 export interface BillingInfo {
