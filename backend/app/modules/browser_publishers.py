@@ -53,14 +53,24 @@ def _playwright_available() -> bool:
     return True
 
 
-def _state_dir() -> Path:
-    base = Path(settings.browser_state_dir).expanduser().resolve()
-    base.mkdir(parents=True, exist_ok=True)
+def _state_dir(*, create: bool = False) -> Path:
+    """Return the browser-state directory.
+
+    When ``create=True`` is passed (e.g. during an active publish) we
+    mkdir -p the directory. Callers that only *read* — like
+    ``available_browser_publishers()`` used by the /publishers health
+    endpoint — pass ``create=False`` so we never touch the filesystem
+    from a readonly context (CI doesn't have ``/home/ubuntu``).
+    """
+
+    base = Path(settings.browser_state_dir).expanduser()
+    if create:
+        base.mkdir(parents=True, exist_ok=True)
     return base
 
 
-def _state_path(platform: str) -> Path:
-    return _state_dir() / f"{platform}.json"
+def _state_path(platform: str, *, create_dir: bool = False) -> Path:
+    return _state_dir(create=create_dir) / f"{platform}.json"
 
 
 @contextmanager
@@ -72,7 +82,7 @@ def _browser_page(platform: str):  # type: ignore[no-untyped-def]
 
     from playwright.sync_api import sync_playwright
 
-    sp_path = _state_path(platform)
+    sp_path = _state_path(platform, create_dir=True)
     storage_kwargs: dict[str, Any] = {}
     if sp_path.exists():
         storage_kwargs["storage_state"] = str(sp_path)
