@@ -14,8 +14,11 @@ from app.modules.publisher import (
     GhostPublisher,
     GumroadPublisher,
     HashnodePublisher,
+    NotionPublisher,
     PayhipPublisher,
     TelegramChannelPublisher,
+    TelegraphPublisher,
+    VKPublisher,
     WordpressPublisher,
     available_publishers,
     get_publisher,
@@ -388,3 +391,169 @@ def test_available_publishers_reflects_content_platforms(monkeypatch: pytest.Mon
     assert out["hashnode"] is True
     assert out["ghost"] is True
     assert out["telegram_channel"] is True
+
+
+# ---------- Telegra.ph ----------
+
+
+def test_telegraph_publish_article_builds_nodes(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[dict[str, Any]] = []
+
+    def fake_post(self: httpx.Client, url: str, **kwargs: Any) -> httpx.Response:
+        calls.append({"url": url, "data": kwargs.get("data")})
+        return httpx.Response(
+            200,
+            json={"ok": True, "result": {"path": "my-article-01-01", "url": "https://telegra.ph/my-article-01-01"}},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(httpx.Client, "post", fake_post)
+    pub = TelegraphPublisher(access_token="tgph_t", author_name="Test Author")
+
+    result = pub.publish_article(
+        title="Hello",
+        content="# Heading\n\nFirst para.\n\n## Sub\n\nSecond para.",
+        meta={},
+    )
+
+    assert result.success is True
+    assert result.url == "https://telegra.ph/my-article-01-01"
+    assert result.external_id == "my-article-01-01"
+    body = calls[0]["data"]
+    assert body["access_token"] == "tgph_t"
+    assert body["author_name"] == "Test Author"
+    # content is a JSON string of node array
+    import json as _json
+
+    nodes = _json.loads(body["content"])
+    assert any(n.get("tag") == "h3" for n in nodes)
+    assert any(n.get("tag") == "p" for n in nodes)
+
+
+def test_telegraph_surfaces_api_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_post(self: httpx.Client, url: str, **kwargs: Any) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"ok": False, "error": "ACCESS_TOKEN_INVALID"},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(httpx.Client, "post", fake_post)
+    pub = TelegraphPublisher(access_token="bad")
+    result = pub.publish_article(title="X", content="Y", meta={})
+    assert result.success is False
+    assert result.error is not None and "ACCESS_TOKEN_INVALID" in result.error
+
+
+# ---------- VK ----------
+
+
+def test_vk_publish_article_wall_post(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[dict[str, Any]] = []
+
+    def fake_post(self: httpx.Client, url: str, **kwargs: Any) -> httpx.Response:
+        calls.append({"url": url, "data": kwargs.get("data")})
+        return httpx.Response(
+            200, json={"response": {"post_id": 42}}, request=httpx.Request("POST", url)
+        )
+
+    monkeypatch.setattr(httpx.Client, "post", fake_post)
+    pub = VKPublisher(access_token="vk_t", owner_id="-12345")
+
+    result = pub.publish_article(
+        title="Post title", content="Lead paragraph.\n\nRest.", meta={"url": "https://ex.com/a"}
+    )
+
+    assert result.success is True
+    assert result.external_id == "42"
+    assert result.url == "https://vk.com/wall-12345_42"
+    body = calls[0]["data"]
+    assert body["owner_id"] == "-12345"
+    assert body["from_group"] == "1"  # negative owner → group
+    assert body["access_token"] == "vk_t"
+    assert "Post title" in body["message"]
+    assert "https://ex.com/a" in body["message"]
+
+
+def test_vk_surfaces_api_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_post(self: httpx.Client, url: str, **kwargs: Any) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"error": {"error_code": 5, "error_msg": "User authorization failed"}},
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(httpx.Client, "post", fake_post)
+    pub = VKPublisher(access_token="bad", owner_id="123")
+    result = pub.publish_article(title="X", content="Y", meta={})
+    assert result.success is False
+    assert result.error is not None and "User authorization failed" in result.error
+
+
+# ---------- Notion ----------
+
+
+def test_notion_publish_article_builds_blocks(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[dict[str, Any]] = []
+
+    def fake_post(self: httpx.Client, url: str, **kwargs: Any) -> httpx.Response:
+        calls.append({"url": url, "json": kwargs.get("json"), "headers": kwargs.get("headers")})
+        return httpx.Response(
+            200,
+            json={
+                "id": "abc-123-def",
+                "url": "https://notion.so/abc123def",
+            },
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(httpx.Client, "post", fake_post)
+    pub = NotionPublisher(api_key="secret_n", database_id="db_abc")
+
+    result = pub.publish_article(
+        title="Notion title",
+        content="# H1\n\nPara body.\n\n## H2\n\nMore body.",
+        meta={},
+    )
+
+    assert result.success is True
+    assert result.external_id == "abc-123-def"
+    assert result.needs_manual_review is True
+    payload = calls[0]["json"]
+    assert payload["parent"]["database_id"] == "db_abc"
+    props = payload["properties"]["Name"]["title"][0]["text"]["content"]
+    assert props == "Notion title"
+    blocks = payload["children"]
+    block_types = {b["type"] for b in blocks}
+    assert "heading_1" in block_types
+    assert "heading_2" in block_types
+    assert "paragraph" in block_types
+    headers = calls[0]["headers"]
+    assert headers["Authorization"] == "Bearer secret_n"
+    assert headers["Notion-Version"] == "2022-06-28"
+
+
+# ---------- Factory / discovery ----------
+
+
+def test_factory_telegraph_vk_notion_when_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config.settings, "telegraph_access_token", "tgph")
+    monkeypatch.setattr(config.settings, "vk_access_token", "vkt")
+    monkeypatch.setattr(config.settings, "vk_owner_id", "-1")
+    monkeypatch.setattr(config.settings, "notion_api_key", "ntk")
+    monkeypatch.setattr(config.settings, "notion_database_id", "db")
+    assert get_publisher("telegraph").platform == "telegraph"
+    assert get_publisher("vk").platform == "vk"
+    assert get_publisher("notion").platform == "notion"
+
+
+def test_available_publishers_reflects_new_channels(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config.settings, "telegraph_access_token", "tgph")
+    monkeypatch.setattr(config.settings, "vk_access_token", "vkt")
+    monkeypatch.setattr(config.settings, "vk_owner_id", "-1")
+    monkeypatch.setattr(config.settings, "notion_api_key", "ntk")
+    monkeypatch.setattr(config.settings, "notion_database_id", "db")
+    out = available_publishers()
+    assert out["telegraph"] is True
+    assert out["vk"] is True
+    assert out["notion"] is True

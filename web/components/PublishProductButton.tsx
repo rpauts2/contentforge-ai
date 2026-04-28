@@ -11,7 +11,8 @@ type Platform =
   | "gumroad"
   | "payhip"
   | "digiseller"
-  | "telegram_channel";
+  | "telegram_channel"
+  | "vk";
 
 const PRODUCT_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap | null }[] = [
   { id: "dry_run", label: "dry_run", key: null },
@@ -21,6 +22,7 @@ const PRODUCT_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap
   { id: "etsy", label: "Etsy", key: "etsy" },
   { id: "wordpress", label: "WordPress", key: "wordpress" },
   { id: "telegram_channel", label: "Telegram channel", key: "telegram_channel" },
+  { id: "vk", label: "VK (ВКонтакте)", key: "vk" },
 ];
 
 interface Props {
