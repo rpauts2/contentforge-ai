@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 AIMode = Literal["free", "paid", "auto"]
@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     openai_api_key: str = ""
     groq_api_key: str = ""
+    cerebras_api_key: str = ""
     gemini_api_key: str = ""
     custom_openai_base_url: str = ""
     custom_openai_api_key: str = ""
@@ -141,6 +142,22 @@ class Settings(BaseSettings):
     auto_generate_articles_per_niche: int = 1
     # How often (hours) the same niche can be re-generated for. Prevents flooding.
     auto_generate_min_gap_hours: int = 18
+
+    # Per-platform daily publish caps (anti-ban safety net). Format:
+    # PUBLISH_DAILY_CAPS='{"vk": 3, "telegraph": 10, "devto": 2}'. Platforms
+    # missing from this dict fall back to conservative defaults in
+    # app.modules.publish_limits._RISKY_DEFAULTS. Set to 0 to disable a
+    # channel entirely without touching creds.
+    publish_daily_caps: dict[str, int] = Field(default_factory=dict)
+
+    @field_validator("publish_daily_caps", mode="before")
+    @classmethod
+    def _parse_caps(cls, v: object) -> object:
+        # Pydantic-settings already parses JSON for dict fields when the env
+        # value looks like JSON, but guard against simple empty-string envs.
+        if isinstance(v, str) and not v.strip():
+            return {}
+        return v
 
     # Image generation (covers, infographics)
     huggingface_api_key: str = ""

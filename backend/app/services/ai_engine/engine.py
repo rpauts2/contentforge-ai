@@ -7,6 +7,7 @@ from loguru import logger
 from app.core.config import settings
 from app.services.ai_engine.anthropic_provider import AnthropicProvider
 from app.services.ai_engine.base import AIProvider, CompletionResult, ProviderTier
+from app.services.ai_engine.cerebras_provider import CerebrasProvider
 from app.services.ai_engine.custom_openai_provider import CustomOpenAIProvider
 from app.services.ai_engine.gemini_provider import GeminiProvider
 from app.services.ai_engine.groq_provider import GroqProvider
@@ -22,7 +23,12 @@ class AIEngine:
 
     # Order matters: better quality first, free tier last for "auto" mode.
     _PAID_ORDER: list[type[AIProvider]] = [AnthropicProvider, OpenAIProvider]
-    _FREE_ORDER: list[type[AIProvider]] = [GeminiProvider, GroqProvider, CustomOpenAIProvider]
+    _FREE_ORDER: list[type[AIProvider]] = [
+        GeminiProvider,
+        CerebrasProvider,
+        GroqProvider,
+        CustomOpenAIProvider,
+    ]
 
     def __init__(self) -> None:
         self._providers_by_tier: dict[ProviderTier, list[AIProvider]] = {
