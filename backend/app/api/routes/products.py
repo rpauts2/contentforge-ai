@@ -7,6 +7,7 @@ from app.api.routes.articles import _enforce_quota, _plan_mode_override
 from app.db.session import get_db
 from app.models.product import Product
 from app.models.user import User
+from app.modules import publish_limits
 from app.modules.publisher import get_publisher
 from app.schemas.product import (
     GenerateProductIn,
@@ -79,6 +80,21 @@ def publish(
     if not product:
         raise HTTPException(status_code=404, detail="product not found")
     publisher = get_publisher(payload.platform)
+
+    decision = publish_limits.check(db, publisher.platform)
+    if not decision.allowed:
+        result = publish_limits.blocked_result(publisher.platform, decision.reason)
+        publish_limits.record(
+            db,
+            platform=publisher.platform,
+            subject_type="product",
+            subject_id=product.id,
+            success=False,
+            error=decision.reason,
+        )
+        db.commit()
+        return PublishProductResultOut(**result.__dict__)
+
     result = publisher.publish_product(
         title=product.title,
         description=product.description,
@@ -96,5 +112,13 @@ def publish(
         product.status = "published_draft" if result.needs_manual_review else "published"
     else:
         product.status = "publish_failed"
+    publish_limits.record(
+        db,
+        platform=publisher.platform,
+        subject_type="product",
+        subject_id=product.id,
+        success=result.success,
+        error=result.error or "",
+    )
     db.commit()
     return PublishProductResultOut(**result.__dict__)

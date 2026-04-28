@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.models.article import Article
 from app.models.user import User
+from app.modules import publish_limits
 from app.modules.content_quality import score_article
 from app.modules.publisher import get_publisher
 from app.schemas.article import (
@@ -128,6 +129,21 @@ def publish(
     if not article:
         raise HTTPException(status_code=404, detail="article not found")
     publisher = get_publisher(payload.platform)
+
+    decision = publish_limits.check(db, publisher.platform)
+    if not decision.allowed:
+        result = publish_limits.blocked_result(publisher.platform, decision.reason)
+        publish_limits.record(
+            db,
+            platform=publisher.platform,
+            subject_type="article",
+            subject_id=article.id,
+            success=False,
+            error=decision.reason,
+        )
+        db.commit()
+        return PublishResultOut(**result.__dict__)
+
     result = publisher.publish_article(
         title=article.title,
         content=article.content,
@@ -140,5 +156,13 @@ def publish(
         article.status = "published_draft" if result.needs_manual_review else "published"
     else:
         article.status = "publish_failed"
+    publish_limits.record(
+        db,
+        platform=publisher.platform,
+        subject_type="article",
+        subject_id=article.id,
+        success=result.success,
+        error=result.error or "",
+    )
     db.commit()
     return PublishResultOut(**result.__dict__)
