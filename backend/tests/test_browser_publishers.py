@@ -86,7 +86,8 @@ def test_available_browser_publishers_reports_session_presence(
 ) -> None:
     monkeypatch.setattr(settings, "browser_state_dir", str(tmp_path))
     out = available_browser_publishers()
-    assert out == {"boosty": False, "kwork": False, "advego_store": False}
+    assert set(out.keys()) >= {"boosty", "kwork", "advego_store"}
+    assert all(v is False for v in out.values())
 
     # Simulate a saved session for boosty
     tmp_path.mkdir(parents=True, exist_ok=True)

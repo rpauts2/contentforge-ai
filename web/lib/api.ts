@@ -136,6 +136,11 @@ export interface PublishersMap {
   boosty: boolean;
   kwork: boolean;
   advego_store: boolean;
+  etxt_store: boolean;
+  textbroker: boolean;
+  iwriter: boolean;
+  flru: boolean;
+  creativemarket: boolean;
 }
 
 export interface BillingInfo {

@@ -15,7 +15,10 @@ type Platform =
   | "vk"
   | "notion"
   | "boosty"
-  | "advego_store";
+  | "advego_store"
+  | "etxt_store"
+  | "textbroker"
+  | "iwriter";
 
 const ARTICLE_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap | null }[] = [
   { id: "dry_run", label: "dry_run", key: null },
@@ -29,6 +32,9 @@ const ARTICLE_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap
   { id: "notion", label: "Notion", key: "notion" },
   { id: "boosty", label: "Boosty (browser)", key: "boosty" },
   { id: "advego_store", label: "Advego магазин (browser)", key: "advego_store" },
+  { id: "etxt_store", label: "Etxt магазин (browser)", key: "etxt_store" },
+  { id: "textbroker", label: "Textbroker (browser)", key: "textbroker" },
+  { id: "iwriter", label: "iWriter (browser)", key: "iwriter" },
 ];
 
 interface Props {

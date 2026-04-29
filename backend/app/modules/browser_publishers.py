@@ -303,6 +303,220 @@ class AdvegoStorePublisher(BrowserPublisher):
 
 
 # -------------------------------------------------------------------- #
+# EtxtStorePublisher / TextBrokerPublisher / IWriterPublisher           #
+# -------------------------------------------------------------------- #
+
+
+class EtxtStorePublisher(BrowserPublisher):
+    """Posts a ready-made article to Etxt.ru's 'Магазин статей'.
+
+    Selector contract — update _run_article if Etxt restyles the form.
+    """
+
+    platform = "etxt_store"
+
+    def _run_article(
+        self, page: Page, title: str, content: str, price_usd: float
+    ) -> PublishResult:
+        page.goto("https://www.etxt.ru/mywork/shop/add/")
+        page.wait_for_selector("input[name='name']")
+        page.fill("input[name='name']", title[:100])
+        # Etxt wraps the WYSIWYG in iframe#text_ifr; here we just paste raw text
+        # into the underlying textarea (works when the iframe is not yet booted).
+        page.fill("textarea[name='text']", content[:30000])
+        rub_price = max(50, int(price_usd * float(settings.usd_to_rub_rate or 100)))
+        page.fill("input[name='price']", str(rub_price))
+        page.click("button[type='submit'], input[type='submit']")
+        page.wait_for_selector(".success, .shop-article-added, .b-notice_success", timeout=30000)
+        return PublishResult(
+            success=True,
+            platform=self.platform,
+            external_id="",
+            url=page.url,
+            needs_manual_review=True,
+        )
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        price = float(meta.get("price_usd", 3) or 3)
+        return self._safe_run(
+            lambda page: self._run_article(page, title, content, price),
+            subject="article",
+        )
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        return self.publish_article(title=title, content=description, meta=meta)
+
+
+class TextBrokerPublisher(BrowserPublisher):
+    """Textbroker.com 'OpenOrder' / 'DirectOrder' marketplace for ready-made
+    articles (when you have author privileges) — or self-publish as a sample.
+
+    Textbroker *heavily* polices AI content. Gate with ai_detection before
+    every publish.
+    """
+
+    platform = "textbroker"
+
+    def _run_article(
+        self, page: Page, title: str, content: str
+    ) -> PublishResult:
+        page.goto("https://www.textbroker.com/author/my-articles/self-publish")
+        page.wait_for_selector("input[name='title'], input#title")
+        page.fill("input[name='title'], input#title", title[:120])
+        page.fill("textarea[name='content'], textarea#content", content[:20000])
+        page.click("button[type='submit'], input[type='submit']")
+        page.wait_for_selector(".tb-success, .success, .confirmation", timeout=30000)
+        return PublishResult(
+            success=True,
+            platform=self.platform,
+            external_id="",
+            url=page.url,
+            needs_manual_review=True,
+        )
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        return self._safe_run(
+            lambda page: self._run_article(page, title, content), subject="article"
+        )
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        return self.publish_article(title=title, content=description, meta=meta)
+
+
+class IWriterPublisher(BrowserPublisher):
+    """iwriter.com ready-made article submission."""
+
+    platform = "iwriter"
+
+    def _run_article(
+        self, page: Page, title: str, content: str
+    ) -> PublishResult:
+        page.goto("https://www.iwriter.com/writer/article/new")
+        page.wait_for_selector("input[name='title']")
+        page.fill("input[name='title']", title[:120])
+        page.fill("textarea[name='content'], textarea#content", content[:20000])
+        page.click("button[type='submit'], input[type='submit']")
+        page.wait_for_selector(".success, .confirmation, .alert-success", timeout=30000)
+        return PublishResult(
+            success=True,
+            platform=self.platform,
+            external_id="",
+            url=page.url,
+            needs_manual_review=True,
+        )
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        return self._safe_run(
+            lambda page: self._run_article(page, title, content), subject="article"
+        )
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        return self.publish_article(title=title, content=description, meta=meta)
+
+
+# -------------------------------------------------------------------- #
+# FlRuPublisher — freelance готовые работы                              #
+# -------------------------------------------------------------------- #
+
+
+class FlRuPublisher(BrowserPublisher):
+    """Fl.ru 'Готовые работы' — уже сделанные шаблоны / PDF / цифровые товары.
+
+    Fl.ru требует авторизованный профиль с подтверждённым email.
+    """
+
+    platform = "flru"
+
+    def _run_product(
+        self, page: Page, title: str, description: str, price_usd: float
+    ) -> PublishResult:
+        page.goto("https://www.fl.ru/readymade/add/")
+        page.wait_for_selector("input[name='title']")
+        page.fill("input[name='title']", title[:100])
+        page.fill("textarea[name='descr']", description[:5000])
+        rub_price = max(200, int(price_usd * float(settings.usd_to_rub_rate or 100)))
+        page.fill("input[name='cost']", str(rub_price))
+        page.click("button[type='submit'], input[type='submit']")
+        page.wait_for_selector(".success, .msg-success, .readymade-success", timeout=30000)
+        return PublishResult(
+            success=True,
+            platform=self.platform,
+            external_id="",
+            url=page.url,
+            needs_manual_review=True,
+        )
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        price = float(meta.get("price_usd", 10) or 10)
+        return self._safe_run(
+            lambda page: self._run_product(page, title, description, price),
+            subject="product",
+        )
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        return PublishResult(
+            success=False,
+            platform=self.platform,
+            error="fl.ru 'готовые работы' is a product marketplace; use publish_product",
+        )
+
+
+# -------------------------------------------------------------------- #
+# CreativeMarketPublisher                                               #
+# -------------------------------------------------------------------- #
+
+
+class CreativeMarketPublisher(BrowserPublisher):
+    """Creative Market digital goods upload. Each listing goes through ~1wk
+    manual review by their team, so this is realistically a slow drip.
+    """
+
+    platform = "creativemarket"
+
+    def _run_product(
+        self, page: Page, title: str, description: str, price_usd: float
+    ) -> PublishResult:
+        page.goto("https://creativemarket.com/shop/products/new")
+        page.wait_for_selector("input[name='title'], input#product-title")
+        page.fill("input[name='title'], input#product-title", title[:90])
+        page.fill("textarea[name='description']", description[:5000])
+        page.fill("input[name='price'], input#product-price", f"{max(1, int(price_usd))}")
+        page.click("button[type='submit'], button.cm-submit")
+        page.wait_for_selector(".success, .cm-success, .submitted-for-review", timeout=30000)
+        return PublishResult(
+            success=True,
+            platform=self.platform,
+            external_id="",
+            url=page.url,
+            needs_manual_review=True,  # CM always reviews manually
+        )
+
+    def publish_product(
+        self, *, title: str, description: str, files: list[str], meta: dict
+    ) -> PublishResult:
+        price = float(meta.get("price_usd", 15) or 15)
+        return self._safe_run(
+            lambda page: self._run_product(page, title, description, price),
+            subject="product",
+        )
+
+    def publish_article(self, *, title: str, content: str, meta: dict) -> PublishResult:
+        return PublishResult(
+            success=False,
+            platform=self.platform,
+            error="creativemarket is a product marketplace; use publish_product",
+        )
+
+
+# -------------------------------------------------------------------- #
 # Factory extension                                                     #
 # -------------------------------------------------------------------- #
 
@@ -311,6 +525,11 @@ _BROWSER_CLASSES: dict[str, type[BrowserPublisher]] = {
     "boosty": BoostyPublisher,
     "kwork": KworkPublisher,
     "advego_store": AdvegoStorePublisher,
+    "etxt_store": EtxtStorePublisher,
+    "textbroker": TextBrokerPublisher,
+    "iwriter": IWriterPublisher,
+    "flru": FlRuPublisher,
+    "creativemarket": CreativeMarketPublisher,
 }
 
 

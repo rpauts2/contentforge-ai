@@ -27,6 +27,11 @@ _LOGIN_URLS: dict[str, str] = {
     "boosty": "https://boosty.to/",
     "kwork": "https://kwork.ru/login",
     "advego_store": "https://advego.com/do/login.php",
+    "etxt_store": "https://www.etxt.ru/Autorize/",
+    "textbroker": "https://www.textbroker.com/authors",
+    "iwriter": "https://www.iwriter.com/writer-login",
+    "flru": "https://www.fl.ru/users/login.xml",
+    "creativemarket": "https://creativemarket.com/users/sign_in",
 }
 
 
