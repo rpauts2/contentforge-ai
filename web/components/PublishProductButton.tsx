@@ -14,7 +14,9 @@ type Platform =
   | "telegram_channel"
   | "vk"
   | "boosty"
-  | "kwork";
+  | "kwork"
+  | "flru"
+  | "creativemarket";
 
 const PRODUCT_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap | null }[] = [
   { id: "dry_run", label: "dry_run", key: null },
@@ -27,6 +29,8 @@ const PRODUCT_PLATFORMS: { id: Platform; label: string; key: keyof PublishersMap
   { id: "vk", label: "VK (ВКонтакте)", key: "vk" },
   { id: "boosty", label: "Boosty (browser)", key: "boosty" },
   { id: "kwork", label: "Kwork (browser)", key: "kwork" },
+  { id: "flru", label: "Fl.ru готовые работы (browser)", key: "flru" },
+  { id: "creativemarket", label: "Creative Market (browser)", key: "creativemarket" },
 ];
 
 interface Props {

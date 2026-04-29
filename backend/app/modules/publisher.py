@@ -1097,4 +1097,13 @@ def _browser_availability() -> dict[str, bool]:
 
         return available_browser_publishers()
     except ImportError:
-        return {"boosty": False, "kwork": False, "advego_store": False}
+        return {
+            "boosty": False,
+            "kwork": False,
+            "advego_store": False,
+            "etxt_store": False,
+            "textbroker": False,
+            "iwriter": False,
+            "flru": False,
+            "creativemarket": False,
+        }

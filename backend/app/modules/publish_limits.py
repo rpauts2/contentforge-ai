@@ -43,6 +43,11 @@ _RISKY_DEFAULTS: dict[str, int] = {
     "boosty": 3,
     "kwork": 2,
     "advego_store": 1,
+    "etxt_store": 1,
+    "textbroker": 1,
+    "iwriter": 1,
+    "flru": 2,
+    "creativemarket": 1,
 }
 
 
